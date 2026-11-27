@@ -52,6 +52,8 @@ const AdminDashboard = () => {
   const [eventBalances, setEventBalances] = useState({});
   const [payoutHistory, setPayoutHistory] = useState([]);
   const [toasts, setToasts] = useState([]);
+  const [deletingEventId, setDeletingEventId] = useState(null);
+  const [updatingUserId, setUpdatingUserId] = useState(null);
 
   // IDs of pending payout requests the admin has already been told about
   const knownPendingIds = useRef(new Set());
@@ -305,6 +307,89 @@ const AdminDashboard = () => {
     } catch (error) {
       console.error(error);
       alert(error.response?.data?.message || "Server error while rejecting payout.");
+    }
+  };
+
+  // ==========================================
+  // SUSPEND / RESTORE USER (Manage Users)
+  // A suspended user can no longer log in.
+  // ==========================================
+  const handleToggleUserStatus = async (user) => {
+    const suspending = user.isActive !== false;
+
+    const confirmed = window.confirm(
+      suspending
+        ? `Suspend ${user.name}?\n\nThey will not be able to log in until you restore the account.`
+        : `Restore ${user.name}'s account?`
+    );
+    if (!confirmed) return;
+
+    setUpdatingUserId(user._id);
+
+    try {
+      const res = await api.patch(`/admin/users/${user._id}/status`, { isActive: !suspending });
+
+      if (res.data.success) {
+        setUsersList(prev => prev.map(u => (u._id === user._id ? { ...u, isActive: !suspending } : u)));
+      } else {
+        alert(res.data.message || 'Failed to update the user.');
+      }
+    } catch (error) {
+      console.error(error);
+      alert(error.response?.data?.message || 'Server error while updating the user.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  // ==========================================
+  // DELETE EVENT (Event Moderation)
+  // Asks first, then deletes. An event that already has tickets or payouts can't be
+  // deleted (it would break those records), so the admin is offered to cancel it
+  // instead, which hides it from the public pages.
+  // ==========================================
+  const handleDeleteEvent = async (event) => {
+    const confirmed = window.confirm(
+      `Delete "${event.title}"?\n\nThis cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingEventId(event._id);
+
+    try {
+      const res = await api.delete(`/admin/events/${event._id}`);
+
+      if (res.data.success) {
+        setEventsList(prev => prev.filter(e => e._id !== event._id));
+        alert('Event deleted.');
+      } else {
+        alert(res.data.message || 'Failed to delete event.');
+      }
+    } catch (error) {
+      // 409 = the event has tickets or payouts, so it can't be deleted
+      if (error.response?.status === 409) {
+        const hideInstead = window.confirm(
+          `${error.response.data.message}\n\nCancel the event and hide it from the public instead?`
+        );
+
+        if (hideInstead) {
+          try {
+            const statusRes = await api.patch(`/admin/events/${event._id}/status`, { status: 'cancelled' });
+            if (statusRes.data.success) {
+              setEventsList(prev => prev.map(e => (e._id === event._id ? { ...e, status: 'cancelled' } : e)));
+              alert('Event cancelled and hidden from the public.');
+            }
+          } catch (statusError) {
+            console.error(statusError);
+            alert(statusError.response?.data?.message || 'Could not cancel the event.');
+          }
+        }
+      } else {
+        console.error(error);
+        alert(error.response?.data?.message || 'Server error while deleting the event.');
+      }
+    } finally {
+      setDeletingEventId(null);
     }
   };
 
@@ -685,7 +770,23 @@ const AdminDashboard = () => {
                     <td style={{ padding: '20px 25px' }}><span style={{ background: u.role === 'admin' ? '#ff5a36' : '#eee', color: u.role === 'admin' ? 'white' : '#333', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', textTransform: 'uppercase', fontWeight: 'bold' }}>{u.role}</span></td>
                     <td style={{ padding: '20px 25px', color: u.isActive ? '#00b060' : '#cc0000', fontWeight: 'bold' }}>{u.isActive ? 'Active' : 'Suspended'}</td>
                     <td style={{ padding: '20px 25px' }}>
-                      <button style={{ color: '#cc0000', background: '#ffe6e6', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>Ban User</button>
+                      {u.role === 'admin' ? (
+                        <span style={{ color: '#999', fontSize: '13px' }}>—</span>
+                      ) : (
+                        <button
+                          onClick={() => handleToggleUserStatus(u)}
+                          disabled={updatingUserId === u._id}
+                          style={{
+                            color: u.isActive === false ? '#00804a' : '#cc0000',
+                            background: u.isActive === false ? '#e6f7ee' : '#ffe6e6',
+                            border: 'none', padding: '8px 14px', borderRadius: '8px',
+                            cursor: updatingUserId === u._id ? 'not-allowed' : 'pointer',
+                            fontWeight: 'bold', opacity: updatingUserId === u._id ? 0.6 : 1
+                          }}
+                        >
+                          {updatingUserId === u._id ? 'Please wait...' : u.isActive === false ? 'Restore User' : 'Ban User'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )
@@ -704,7 +805,12 @@ const AdminDashboard = () => {
 
                   return (
                     <tr key={e._id} style={{ borderBottom: '1px solid #eee' }}>
-                      <td style={{ padding: '20px 25px', fontWeight: '600' }}>{e.title}</td>
+                      <td style={{ padding: '20px 25px', fontWeight: '600' }}>
+                        {e.title}
+                        {e.status === 'cancelled' && (
+                          <span style={{ marginLeft: '8px', background: '#ffe6e6', color: '#cc0000', padding: '2px 8px', borderRadius: '20px', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' }}>Cancelled</span>
+                        )}
+                      </td>
                       <td style={{ padding: '20px 25px' }}>{e.organizer?.name || 'Unknown'}</td>
                       <td style={{ padding: '20px 25px', fontWeight: 'bold' }}>{totalSold}</td>
                       <td style={{ padding: '20px 25px', minWidth: '220px' }}>
@@ -758,8 +864,12 @@ const AdminDashboard = () => {
                         )}
                       </td>
                       <td style={{ padding: '20px 25px' }}>
-                        <button style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'white', background: '#cc0000', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>
-                          <Trash2 size={16} /> Delete
+                        <button
+                          onClick={() => handleDeleteEvent(e)}
+                          disabled={deletingEventId === e._id}
+                          style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'white', background: '#cc0000', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: deletingEventId === e._id ? 'not-allowed' : 'pointer', fontWeight: 'bold', opacity: deletingEventId === e._id ? 0.6 : 1 }}
+                        >
+                          <Trash2 size={16} /> {deletingEventId === e._id ? 'Deleting...' : 'Delete'}
                         </button>
                       </td>
                     </tr>
