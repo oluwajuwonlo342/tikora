@@ -333,13 +333,20 @@ function CreateEvent() {
                     fontSize: "16px",
                   }}
                 >
-                  <option value="music">Music</option>
-                  <option value="party">Party</option>
-                  <option value="business">Business</option>
-                  <option value="arts">Arts</option>
-                  <option value="sports">Sports</option>
-                  <option value="education">Education</option>
-                  <option value="festival">Festival</option>
+                  <option value="music">Music & Concerts</option>
+                  <option value="party">Party & Nightlife</option>
+                  <option value="tech">Tech & Innovation</option>
+                  <option value="church">Church & Faith</option>
+                  <option value="campus">Campus & Student Life</option>
+                  <option value="business">Business & Networking</option>
+                  <option value="comedy">Comedy & Entertainment</option>
+                  <option value="arts">Arts & Culture</option>
+                  <option value="sports">Sports & Fitness</option>
+                  <option value="education">Education & Workshops</option>
+                  <option value="festival">Festival & Carnival</option>
+                  <option value="food">Food & Drinks</option>
+                  <option value="fashion">Fashion & Beauty</option>
+                  <option value="charity">Charity & Community</option>
                 </select>
               </div>
 
