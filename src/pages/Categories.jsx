@@ -1,6 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Music, PartyPopper, Briefcase, Palette, Trophy, BookOpen, Tent, Mic2 } from 'lucide-react';
+import {
+  Music,
+  PartyPopper,
+  Cpu,
+  Church,
+  GraduationCap,
+  Briefcase,
+  Mic2,
+  Palette,
+  Trophy,
+  BookOpen,
+  Tent,
+  Utensils,
+  Sparkles,
+  HeartHandshake
+} from 'lucide-react';
 
 const Categories = () => {
   // Define our platform categories mapping exactly to the filters on the Events page
@@ -8,7 +23,7 @@ const Categories = () => {
     {
       id: 'music',
       name: 'Music & Concerts',
-      description: 'Live bands, festivals, and artist tours near you.',
+      description: 'Live bands, concerts, and artist tours near you.',
       icon: <Music size={32} />
     },
     {
@@ -18,15 +33,39 @@ const Categories = () => {
       icon: <PartyPopper size={32} />
     },
     {
+      id: 'tech',
+      name: 'Tech & Innovation',
+      description: 'Hackathons, developer meetups, and tech conferences.',
+      icon: <Cpu size={32} />
+    },
+    {
+      id: 'church',
+      name: 'Church & Faith',
+      description: 'Worship nights, crusades, fellowships, and faith gatherings.',
+      icon: <Church size={32} />
+    },
+    {
+      id: 'campus',
+      name: 'Campus & Student Life',
+      description: 'SUG events, departmental dinners, freshers’ nights, and campus shows.',
+      icon: <GraduationCap size={32} />
+    },
+    {
       id: 'business',
-      name: 'Business & Tech',
-      description: 'Networking events, tech seminars, and startup pitches.',
+      name: 'Business & Networking',
+      description: 'Corporate summits, seminars, and startup pitch sessions.',
       icon: <Briefcase size={32} />
+    },
+    {
+      id: 'comedy',
+      name: 'Comedy & Entertainment',
+      description: 'Stand-up comedy specials, improv, and open mic nights.',
+      icon: <Mic2 size={32} />
     },
     {
       id: 'arts',
       name: 'Arts & Culture',
-      description: 'Art exhibitions, theater plays, and cultural festivals.',
+      description: 'Art exhibitions, theater plays, and cultural showcases.',
       icon: <Palette size={32} />
     },
     {
@@ -37,21 +76,33 @@ const Categories = () => {
     },
     {
       id: 'education',
-      name: 'Education',
-      description: 'Workshops, masterclasses, and academic conferences.',
+      name: 'Education & Workshops',
+      description: 'Skill workshops, masterclasses, and academic conferences.',
       icon: <BookOpen size={32} />
     },
     {
       id: 'festival',
-      name: 'Festivals',
-      description: 'Food, culture, and seasonal community festivals.',
+      name: 'Festivals & Carnivals',
+      description: 'Seasonal street carnivals, pop-ups, and community festivals.',
       icon: <Tent size={32} />
     },
     {
-      id: 'comedy',
-      name: 'Comedy Shows',
-      description: 'Stand-up comedy, improv, and open mic nights.',
-      icon: <Mic2 size={32} />
+      id: 'food',
+      name: 'Food & Drinks',
+      description: 'Food festivals, tastings, brunches, and culinary pop-ups.',
+      icon: <Utensils size={32} />
+    },
+    {
+      id: 'fashion',
+      name: 'Fashion & Beauty',
+      description: 'Runway shows, pop-up shops, and beauty masterclasses.',
+      icon: <Sparkles size={32} />
+    },
+    {
+      id: 'charity',
+      name: 'Charity & Community',
+      description: 'Fundraisers, NGO drives, and community impact programs.',
+      icon: <HeartHandshake size={32} />
     }
   ];
 
