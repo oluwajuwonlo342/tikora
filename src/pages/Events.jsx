@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Calendar, MapPin, Loader, Search, Filter } from 'lucide-react';
@@ -11,7 +10,7 @@ const Events = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedCategory = searchParams.get('category') || 'all';
+  const selectedCategory = (searchParams.get('category') || 'all').toLowerCase();
 
   useEffect(() => {
     let isMounted = true;
@@ -44,8 +43,7 @@ const Events = () => {
         if (selectedCategory !== 'all') {
           filtered = filtered.filter(
             (event) =>
-              event.category?.toLowerCase() ===
-              selectedCategory.toLowerCase()
+              event.category?.toLowerCase() === selectedCategory
           );
         }
 
@@ -102,11 +100,18 @@ const Events = () => {
     'all',
     'music',
     'party',
+    'tech',
+    'church',
+    'campus',
     'business',
+    'comedy',
     'arts',
     'sports',
     'education',
     'festival',
+    'food',
+    'fashion',
+    'charity',
   ];
 
   const formatEventDate = (dateValue) => {
