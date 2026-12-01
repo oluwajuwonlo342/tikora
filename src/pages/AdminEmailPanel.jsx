@@ -30,6 +30,30 @@ const getTemplates = () => {
       message: `Hi {{name}},\n\nHappy new month! Wishing you a ${month} filled with great events, good vibes and unforgettable moments.\n\nCheck out what's happening and grab your tickets before they sell out. To our organizers, may this month bring full venues and record sales.\n\nWith love,\nThe Tickora Team`,
     },
     {
+      id: 'weekend-vibes',
+      label: 'Weekend Vibes',
+      audience: 'attendees',
+      subject: 'Your Weekend Plans Are Ready, {{name}}! 🔥',
+      message:
+        "Hi {{name}},\n\nLooking for concerts, parties, tech meetups, comedy shows, or hangouts this weekend?\n\nExplore what's happening around you on Tickora and grab your tickets early before they sell out.\n\nSee you outside,\nThe Tickora Team",
+    },
+    {
+      id: 'festive-season',
+      label: 'Festive / Holiday Greeting',
+      audience: 'all',
+      subject: 'Season’s Greetings from Tickora, {{name}}! ✨',
+      message:
+        "Hi {{name}},\n\nWishing you joy, peace, and unforgettable celebrations this festive season!\n\nWhether you're attending concerts, campus shows, faith gatherings, or community festivals, Tickora has your tickets ready in seconds.\n\nWarm wishes,\nThe Tickora Team",
+    },
+    {
+      id: 'organizer-promo',
+      label: 'Organizer Boost',
+      audience: 'organizers',
+      subject: 'Hosting an event soon, {{name}}? Sell out faster on Tickora',
+      message:
+        "Hi {{name}},\n\nPlanning a show, conference, church program, or campus event?\n\nPublish your event on Tickora in minutes, track ticket sales live from your dashboard, and check in guests seamlessly with instant QR code scanning.\n\nLog in to your dashboard to get started,\nThe Tickora Team",
+    },
+    {
       id: 'blank',
       label: 'Blank email',
       audience: null,
