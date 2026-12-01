@@ -1,10 +1,12 @@
 
 /* =========================================
-   TIKORA ABOUT PAGE
+   TIKORA ABOUT PAGE - ORANGE BRANDING
 ========================================= */
 
 .about-page {
-  --about-accent: #f5a623;
+  --about-accent: #FF6B00;
+  --about-accent-dark: #E85D04;
+  --about-light: #FFF1E6;
   --about-dark: #101014;
   --about-muted: #777783;
 
@@ -41,12 +43,12 @@
   background:
     radial-gradient(
       circle at 85% 40%,
-      rgba(245, 166, 35, 0.18),
+      rgba(255, 107, 0, 0.20),
       transparent 30%
     ),
     linear-gradient(120deg, #101014, #191921);
 
-  color: white;
+  color: #fff;
 }
 
 .about-hero-content {
@@ -110,19 +112,24 @@
   border-radius: 9px;
 
   background: var(--about-accent);
-  color: #171717;
+  color: #fff;
 
   font-weight: 800;
   text-decoration: none;
 
   transition:
     transform 0.3s ease,
-    box-shadow 0.3s ease;
+    box-shadow 0.3s ease,
+    background 0.3s ease;
 }
 
 .about-hero-cta:hover {
+  background: var(--about-accent-dark);
+  color: #fff;
+
   transform: translateY(-4px);
-  box-shadow: 0 12px 30px rgba(245, 166, 35, 0.25);
+
+  box-shadow: 0 12px 30px rgba(255, 107, 0, 0.3);
 }
 
 /* =========================================
@@ -152,8 +159,8 @@
 
   color: var(--about-accent);
 
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 107, 0, 0.09);
+  border: 1px solid rgba(255, 107, 0, 0.35);
 
   border-radius: 38px;
 
@@ -166,7 +173,7 @@
   position: absolute;
   inset: 10px;
 
-  border: 1px solid rgba(245, 166, 35, 0.25);
+  border: 1px solid rgba(255, 107, 0, 0.35);
   border-radius: 50%;
 
   animation: aboutSpin 18s linear infinite;
@@ -192,7 +199,7 @@
   color: var(--about-accent);
 
   background: #25252e;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 107, 0, 0.25);
 
   border-radius: 15px;
 
@@ -269,12 +276,12 @@
   background:
     radial-gradient(
       circle at 90% 10%,
-      rgba(245, 166, 35, 0.13),
+      rgba(255, 107, 0, 0.17),
       transparent 35%
     ),
     #111116;
 
-  color: white;
+  color: #fff;
 }
 
 .about-section-icon {
@@ -289,7 +296,7 @@
   border-radius: 16px;
 
   color: var(--about-accent);
-  background: rgba(245, 166, 35, 0.12);
+  background: rgba(255, 107, 0, 0.13);
 }
 
 .about-mission h2 {
@@ -352,19 +359,23 @@
   border: 1px solid #ececf0;
   border-radius: 17px;
 
-  background: white;
+  background: #fff;
 
   opacity: 0;
   animation: aboutFadeUp 0.7s ease forwards;
 
   transition:
     transform 0.35s ease,
-    box-shadow 0.35s ease;
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
 }
 
 .about-feature:hover {
   transform: translateY(-9px);
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.08);
+
+  border-color: rgba(255, 107, 0, 0.35);
+
+  box-shadow: 0 20px 45px rgba(255, 107, 0, 0.09);
 }
 
 .about-feature-icon {
@@ -374,8 +385,8 @@
   display: grid;
   place-items: center;
 
-  color: #d88d0d;
-  background: #fff5e2;
+  color: var(--about-accent);
+  background: var(--about-light);
 
   border-radius: 16px;
 
@@ -387,7 +398,7 @@
   top: 25px;
   right: 22px;
 
-  color: #e8e8ed;
+  color: #ededf0;
 
   font-size: 23px;
   font-weight: 900;
@@ -444,7 +455,7 @@
 
 .about-benefits li svg {
   flex-shrink: 0;
-  color: #d88d0d;
+  color: var(--about-accent);
 }
 
 .about-benefits-visual {
@@ -460,7 +471,7 @@
   background:
     radial-gradient(
       circle at center,
-      rgba(245, 166, 35, 0.2),
+      rgba(255, 107, 0, 0.22),
       transparent 60%
     ),
     #17171e;
@@ -471,12 +482,12 @@
 
   padding: 28px;
 
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 107, 0, 0.2);
   border-radius: 20px;
 
   background: linear-gradient(145deg, #292933, #17171e);
 
-  color: white;
+  color: #fff;
 
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
 
@@ -554,12 +565,12 @@
   border-radius: 25px;
 
   text-align: center;
-  color: white;
+  color: #fff;
 
   background:
     radial-gradient(
       circle at 15% 100%,
-      rgba(245, 166, 35, 0.15),
+      rgba(255, 107, 0, 0.19),
       transparent 35%
     ),
     #111116;
@@ -696,6 +707,10 @@
     margin-bottom: 65px;
   }
 }
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
 
 @media (prefers-reduced-motion: reduce) {
   .about-page *,
