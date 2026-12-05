@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
   ArrowRight,
@@ -16,15 +16,17 @@ import {
 import { getAllEvents } from "../../services/eventService";
 
 const categories = [
-  { name: "Music", icon: Music },
-  { name: "Parties", icon: PartyPopper },
-  { name: "Business", icon: BriefcaseBusiness },
-  { name: "Arts", icon: Palette },
-  { name: "Sports", icon: Trophy },
-  { name: "Education", icon: GraduationCap },
+  { id: "music", name: "Music", icon: Music },
+  { id: "party", name: "Parties", icon: PartyPopper },
+  { id: "business", name: "Business", icon: BriefcaseBusiness },
+  { id: "arts", name: "Arts", icon: Palette },
+  { id: "sports", name: "Sports", icon: Trophy },
+  { id: "education", name: "Education", icon: GraduationCap },
 ];
 
 function Home() {
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,13 +34,15 @@ function Home() {
     const fetchTrendingEvents = async () => {
       try {
         const data = await getAllEvents();
-        const eventsList = data.events || data;
-        
+        const eventsList = Array.isArray(data)
+          ? data
+          : data?.events || data?.data?.events || [];
+
         // Filter out drafts and grab only the latest 3 for the homepage
         const publishedEvents = eventsList
-          .filter(event => event.status !== 'draft')
+          .filter((event) => event && event.status !== "draft")
           .slice(0, 3);
-          
+
         setEvents(publishedEvents);
       } catch (err) {
         console.error("Failed to load trending events:", err);
@@ -49,6 +53,16 @@ function Home() {
 
     fetchTrendingEvents();
   }, []);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      navigate("/events");
+    } else {
+      navigate(`/events?search=${encodeURIComponent(trimmed)}`);
+    }
+  };
 
   return (
     <main>
@@ -71,21 +85,27 @@ function Home() {
             workshops and experiences happening around you.
           </p>
 
-          <div className="search-box">
+          <form className="search-box" onSubmit={handleSearchSubmit}>
             <Search size={22} />
             <input
               type="text"
-              placeholder="Search events, artists or experiences..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search events, venues, or cities..."
+              aria-label="Search events"
             />
-            <button className="btn btn-primary">Search</button>
-          </div>
+            <button type="submit" className="btn btn-primary">
+              Search
+            </button>
+          </form>
 
           <div className="hero-links">
             <span>Popular:</span>
             <Link to="/events?category=music">Music</Link>
             <Link to="/events?category=party">Parties</Link>
-            <Link to="/events?category=business">Business</Link>
-            <Link to="/events?category=festival">Festivals</Link>
+            <Link to="/events?category=tech">Tech</Link>
+            <Link to="/events?category=church">Church</Link>
+            <Link to="/events?category=campus">Campus</Link>
           </div>
         </div>
       </section>
@@ -111,9 +131,9 @@ function Home() {
               const Icon = category.icon;
               return (
                 <Link
-                  to={`/events?category=${category.name.toLowerCase()}`}
+                  to={`/events?category=${category.id}`}
                   className="category-card"
-                  key={category.name}
+                  key={category.id}
                 >
                   <div className="category-icon">
                     <Icon size={25} />
@@ -145,22 +165,31 @@ function Home() {
 
           <div className="events-grid">
             {loading ? (
-              <div style={{ padding: "2rem", color: "#666" }}>Loading events...</div>
+              <div style={{ padding: "2rem", color: "#666" }}>
+                Loading events...
+              </div>
             ) : events.length === 0 ? (
-              <div style={{ padding: "2rem", color: "#666" }}>No upcoming events currently.</div>
+              <div style={{ padding: "2rem", color: "#666" }}>
+                No upcoming events currently.
+              </div>
             ) : (
               events.map((event) => {
                 // Calculate the lowest ticket price dynamically
-                const startingPrice = event.tickets?.length > 0 
-                  ? Math.min(...event.tickets.map(t => t.price))
-                  : 0;
+                const startingPrice =
+                  event.tickets?.length > 0
+                    ? Math.min(...event.tickets.map((t) => t.price))
+                    : 0;
 
-                // Format the date nicely
-                const formattedDate = new Date(event.date).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "2-digit",
-                  year: "numeric"
-                });
+                // Format the date nicely in Nigeria local time
+                const formattedDate = new Date(event.date).toLocaleDateString(
+                  "en-NG",
+                  {
+                    timeZone: "Africa/Lagos",
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                  }
+                );
 
                 return (
                   <Link
@@ -172,10 +201,19 @@ function Home() {
                       {event.image ? (
                         <img src={event.image} alt={event.title} />
                       ) : (
-                        <div style={{ width: '100%', height: '100%', backgroundColor: '#eee' }} />
+                        <div
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            backgroundColor: "#eee",
+                          }}
+                        />
                       )}
-                      <span className="event-category">
-                        {event.category || 'Event'}
+                      <span
+                        className="event-category"
+                        style={{ textTransform: "capitalize" }}
+                      >
+                        {event.category || "Event"}
                       </span>
                     </div>
 
@@ -193,7 +231,11 @@ function Home() {
                       </div>
 
                       <div className="event-bottom">
-                        <strong>From ₦{startingPrice.toLocaleString()}</strong>
+                        <strong>
+                          {startingPrice === 0
+                            ? "Free"
+                            : `From ₦${startingPrice.toLocaleString()}`}
+                        </strong>
                         <span className="event-arrow">
                           <ArrowRight size={18} />
                         </span>
@@ -228,9 +270,19 @@ function Home() {
             <br />
             <br />
             <br />
-            <Link to="/terms" style={{ color: '#666', textDecoration: 'none' }}>Terms & Conditions</Link>
+            <Link
+              to="/terms"
+              style={{ color: "#666", textDecoration: "none" }}
+            >
+              Terms & Conditions
+            </Link>
             <br />
-<Link to="/privacy" style={{ color: '#666', textDecoration: 'none' }}>Privacy Policy</Link>
+            <Link
+              to="/privacy"
+              style={{ color: "#666", textDecoration: "none" }}
+            >
+              Privacy Policy
+            </Link>
             <br />
           </div>
         </div>
