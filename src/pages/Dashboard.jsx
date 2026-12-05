@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
+import SeasonPreloader, { isFestiveSeason } from "../components/SeasonPreloader";
 
 const EMPTY_STATS = {
   totalEvents: 0,
@@ -42,6 +43,7 @@ function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [copyingId, setCopyingId] = useState(null);
   const [copyMessage, setCopyMessage] = useState("");
+  const [showSeasonGreeting, setShowSeasonGreeting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +82,14 @@ function Dashboard() {
         const isOrganizer =
           parsedUser.role === "organizer" ||
           parsedUser.role === "admin";
+
+        const roleKey = isOrganizer ? "organizer" : "user";
+        if (
+          isFestiveSeason() &&
+          !sessionStorage.getItem(`tikora_season_${roleKey}`)
+        ) {
+          setShowSeasonGreeting(true);
+        }
 
         if (!isOrganizer) return;
 
@@ -199,6 +209,8 @@ function Dashboard() {
   const isOrganizer =
     user.role === "organizer" || user.role === "admin";
 
+  const dashboardRole = isOrganizer ? "organizer" : "user";
+
   const userName =
     typeof user.name === "string" && user.name.trim()
       ? user.name.trim()
@@ -206,398 +218,413 @@ function Dashboard() {
 
   const firstName = userName.split(/\s+/)[0];
 
-  return (
-    <div className="dashboard">
-      {/* MOBILE TOP BAR */}
-      <div className="mobile-dashboard-header">
-        <button
-          type="button"
-          onClick={() => setSidebarOpen(true)}
-          className="dashboard-menu-btn"
-          aria-label="Open navigation"
-        >
-          <Menu size={22} />
-        </button>
-        <strong>Tikora</strong>
-      </div>
+  const handleSeasonComplete = () => {
+    sessionStorage.setItem(`tikora_season_${dashboardRole}`, "true");
+    setShowSeasonGreeting(false);
+  };
 
-      {sidebarOpen && (
-        <button
-          type="button"
-          className="dashboard-overlay"
-          aria-label="Close navigation"
-          onClick={() => setSidebarOpen(false)}
+  return (
+    <>
+      {showSeasonGreeting && (
+        <SeasonPreloader
+          role={dashboardRole}
+          userName={userName}
+          onComplete={handleSeasonComplete}
         />
       )}
 
-      {/* SIDEBAR */}
-      <aside
-        className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`}
-      >
-        <div className="sidebar-top">
-          <div className="dashboard-logo">TIKORA</div>
-
+      <div className="dashboard">
+        {/* MOBILE TOP BAR */}
+        <div className="mobile-dashboard-header">
           <button
             type="button"
-            className="sidebar-close"
-            onClick={() => setSidebarOpen(false)}
+            onClick={() => setSidebarOpen(true)}
+            className="dashboard-menu-btn"
+            aria-label="Open navigation"
+          >
+            <Menu size={22} />
+          </button>
+          <strong>Tikora</strong>
+        </div>
+
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="dashboard-overlay"
             aria-label="Close navigation"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="sidebar-user">
-          <div className="user-avatar">
-            {firstName.charAt(0).toUpperCase()}
-          </div>
-
-          <div>
-            <strong>{userName}</strong>
-            <span>{isOrganizer ? "Organizer" : "Ticket buyer"}</span>
-          </div>
-        </div>
-
-        <nav className="dashboard-nav">
-          <Link
-            to="/dashboard"
-            className="active"
             onClick={() => setSidebarOpen(false)}
-          >
-            <CalendarDays size={18} />
-            Dashboard
-          </Link>
-
-          {isOrganizer && (
-            <>
-              <Link
-                to="/create-event"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <Plus size={18} />
-                Create Event
-              </Link>
-
-              <Link
-                to="/my-events"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <CalendarDays size={18} />
-                My Events
-              </Link>
-
-              <Link
-                to="/organizer/scanner"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <Scan size={18} />
-                Ticket Scanner
-              </Link>
-
-              <Link
-                to="/wallet"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <Wallet size={18} />
-                Revenue
-              </Link>
-
-              <Link
-                to="/settings"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <SettingsIcon size={18} />
-                Settings
-              </Link>
-            </>
-          )}
-
-          <Link
-            to="/my-tickets"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <Ticket size={18} />
-            My Tickets
-          </Link>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <button
-            type="button"
-            onClick={logout}
-            className="logout-btn"
-          >
-            <LogOut size={18} />
-            Logout
-          </button>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="dashboard-main">
-        <header className="dashboard-header">
-          <div>
-            <span className="dashboard-eyebrow">
-              {isOrganizer ? "ORGANIZER DASHBOARD" : "MY DASHBOARD"}
-            </span>
-
-            <h1>Welcome back, {firstName}</h1>
-
-            <p>
-              {isOrganizer
-                ? "Monitor your events, ticket sales, and revenue."
-                : "Discover events and manage your tickets."}
-            </p>
-          </div>
-
-          {isOrganizer && (
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                flexWrap: "wrap",
-              }}
-            >
-              <Link
-                to="/organizer/scanner"
-                className="btn btn-outline"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  background: "white",
-                }}
-              >
-                <Scan size={18} />
-                Scanner
-              </Link>
-
-              <Link to="/create-event" className="btn btn-primary">
-                <Plus size={18} />
-                Create Event
-              </Link>
-            </div>
-          )}
-        </header>
-
-        {/* ORGANIZER STATISTICS */}
-        {isOrganizer && (
-          <section className="dashboard-stats">
-            <div className="dashboard-stat">
-              <div className="stat-icon">
-                <CalendarDays size={20} />
-              </div>
-              <div>
-                <span>Total Events</span>
-                <strong>{formatNumber(stats.totalEvents)}</strong>
-              </div>
-            </div>
-
-            <div className="dashboard-stat">
-              <div className="stat-icon">
-                <Ticket size={20} />
-              </div>
-              <div>
-                <span>Tickets Sold</span>
-                <strong>{formatNumber(stats.totalTicketsSold)}</strong>
-              </div>
-            </div>
-
-            <div className="dashboard-stat">
-              <div className="stat-icon">
-                <Wallet size={20} />
-              </div>
-              <div>
-                <span>Gross Revenue</span>
-                <strong>₦{formatNumber(stats.totalRevenue)}</strong>
-              </div>
-            </div>
-          </section>
+          />
         )}
 
-        {/* EVENTS */}
-        <section className="dashboard-events">
-          <div className="section-heading">
-            <div>
-              <span>
-                {isOrganizer ? "EVENT MANAGEMENT" : "YOUR TICKETS"}
-              </span>
-              <h2>
-                {isOrganizer ? "Your Events Performance" : "Manage Your Tickets"}
-              </h2>
-            </div>
+        {/* SIDEBAR */}
+        <aside
+          className={`dashboard-sidebar ${sidebarOpen ? "open" : ""}`}
+        >
+          <div className="sidebar-top">
+            <div className="dashboard-logo">TIKORA</div>
 
-            {isOrganizer && events.length > 0 && (
-              <Link to="/my-events">
-                View all
-                <ArrowUpRight size={16} />
-              </Link>
-            )}
+            <button
+              type="button"
+              className="sidebar-close"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close navigation"
+            >
+              <X size={20} />
+            </button>
           </div>
 
-          {loading ? (
-            <div className="dashboard-empty">
-              <p>Loading your dashboard...</p>
+          <div className="sidebar-user">
+            <div className="user-avatar">
+              {firstName.charAt(0).toUpperCase()}
             </div>
-          ) : !isOrganizer ? (
-            <div className="dashboard-empty">
-              <div className="empty-icon">
-                <Ticket size={28} />
-              </div>
-              <h3>Ready for your next event?</h3>
-              <p>Explore upcoming events and find your next experience.</p>
-              <Link to="/events" className="btn btn-primary">
-                Explore Events
-              </Link>
+
+            <div>
+              <strong>{userName}</strong>
+              <span>{isOrganizer ? "Organizer" : "Ticket buyer"}</span>
             </div>
-          ) : events.length === 0 ? (
-            <div className="dashboard-empty">
-              <div className="empty-icon">
-                <CalendarDays size={28} />
-              </div>
-              <h3>No events yet</h3>
-              <p>
-                You haven't created any events yet. Start by creating your
-                first event.
-              </p>
-              <Link to="/create-event" className="btn btn-primary">
-                <Plus size={18} />
-                Create your first event
-              </Link>
-            </div>
-          ) : (
-            <div className="dashboard-event-grid">
-              {events.slice(0, 6).map((event) => {
-                const eventId = event._id || event.id;
-                const sold = Number(event.eventTicketsSold) || 0;
-                const capacity = Number(event.eventCapacity);
+          </div>
 
-                return (
-                  <article
-                    className="dashboard-event-card"
-                    key={eventId}
-                  >
-                    <Link
-                      to={`/events/${eventId}`}
-                      className="dashboard-event-card-link"
-                    >
-                      <div className="dashboard-event-image">
-                        <img
-                          src={getEventImage(event)}
-                          alt={event.title || "Event"}
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = "/placeholder-event.jpg";
-                          }}
-                        />
-                      </div>
-
-                      <div className="dashboard-event-content">
-                        <span>{event.category || "Event"}</span>
-                        <h3>{event.title || "Untitled event"}</h3>
-                        <p style={{ marginBottom: "10px" }}>
-                          {event.venue || event.location || "Venue not specified"}
-                        </p>
-                      </div>
-                    </Link>
-
-                    <div
-                      style={{
-                        background: "#f8f8f6",
-                        border: "1px solid #eee",
-                        borderRadius: "8px",
-                        padding: "10px",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "10px",
-                        marginTop: "auto",
-                      }}
-                    >
-                      <div>
-                        <span
-                          style={{
-                            fontSize: "10px",
-                            color: "#888",
-                            textTransform: "uppercase",
-                            fontWeight: "bold",
-                            display: "block",
-                          }}
-                        >
-                          Sold
-                        </span>
-                        <strong style={{ fontSize: "13px", color: "#111" }}>
-                          {formatNumber(sold)} /{" "}
-                          {Number.isFinite(capacity)
-                            ? formatNumber(capacity)
-                            : "N/A"}
-                        </strong>
-                      </div>
-
-                      <div style={{ textAlign: "right" }}>
-                        <span
-                          style={{
-                            fontSize: "10px",
-                            color: "#888",
-                            textTransform: "uppercase",
-                            fontWeight: "bold",
-                            display: "block",
-                          }}
-                        >
-                          Earned
-                        </span>
-                        <strong
-                          style={{
-                            fontSize: "13px",
-                            color: "var(--primary)",
-                          }}
-                        >
-                          ₦{formatNumber(event.eventRevenue)}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => copyEventLink(eventId)}
-                      disabled={!eventId || copyingId === eventId}
-                      style={{
-                        marginTop: "10px",
-                        width: "100%",
-                        padding: "10px",
-                        background: "white",
-                        border: "1px solid var(--primary)",
-                        color: "var(--primary)",
-                        borderRadius: "8px",
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        gap: "8px",
-                        fontWeight: "bold",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <LinkIcon size={16} />
-                      {copyingId === eventId ? "Copying..." : "Copy Ticket Link"}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-
-          {copyMessage && (
-            <p
-              role="status"
-              style={{ marginTop: "12px", overflowWrap: "anywhere" }}
+          <nav className="dashboard-nav">
+            <Link
+              to="/dashboard"
+              className="active"
+              onClick={() => setSidebarOpen(false)}
             >
-              {copyMessage}
-            </p>
+              <CalendarDays size={18} />
+              Dashboard
+            </Link>
+
+            {isOrganizer && (
+              <>
+                <Link
+                  to="/create-event"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <Plus size={18} />
+                  Create Event
+                </Link>
+
+                <Link
+                  to="/my-events"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <CalendarDays size={18} />
+                  My Events
+                </Link>
+
+                <Link
+                  to="/organizer/scanner"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <Scan size={18} />
+                  Ticket Scanner
+                </Link>
+
+                <Link
+                  to="/wallet"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <Wallet size={18} />
+                  Revenue
+                </Link>
+
+                <Link
+                  to="/settings"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <SettingsIcon size={18} />
+                  Settings
+                </Link>
+              </>
+            )}
+
+            <Link
+              to="/my-tickets"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <Ticket size={18} />
+              My Tickets
+            </Link>
+          </nav>
+
+          <div className="sidebar-bottom">
+            <button
+              type="button"
+              onClick={logout}
+              className="logout-btn"
+            >
+              <LogOut size={18} />
+              Logout
+            </button>
+          </div>
+        </aside>
+
+        {/* MAIN CONTENT */}
+        <main className="dashboard-main">
+          <header className="dashboard-header">
+            <div>
+              <span className="dashboard-eyebrow">
+                {isOrganizer ? "ORGANIZER DASHBOARD" : "MY DASHBOARD"}
+              </span>
+
+              <h1>Welcome back, {firstName}</h1>
+
+              <p>
+                {isOrganizer
+                  ? "Monitor your events, ticket sales, and revenue."
+                  : "Discover events and manage your tickets."}
+              </p>
+            </div>
+
+            {isOrganizer && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <Link
+                  to="/organizer/scanner"
+                  className="btn btn-outline"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: "white",
+                  }}
+                >
+                  <Scan size={18} />
+                  Scanner
+                </Link>
+
+                <Link to="/create-event" className="btn btn-primary">
+                  <Plus size={18} />
+                  Create Event
+                </Link>
+              </div>
+            )}
+          </header>
+
+          {/* ORGANIZER STATISTICS */}
+          {isOrganizer && (
+            <section className="dashboard-stats">
+              <div className="dashboard-stat">
+                <div className="stat-icon">
+                  <CalendarDays size={20} />
+                </div>
+                <div>
+                  <span>Total Events</span>
+                  <strong>{formatNumber(stats.totalEvents)}</strong>
+                </div>
+              </div>
+
+              <div className="dashboard-stat">
+                <div className="stat-icon">
+                  <Ticket size={20} />
+                </div>
+                <div>
+                  <span>Tickets Sold</span>
+                  <strong>{formatNumber(stats.totalTicketsSold)}</strong>
+                </div>
+              </div>
+
+              <div className="dashboard-stat">
+                <div className="stat-icon">
+                  <Wallet size={20} />
+                </div>
+                <div>
+                  <span>Gross Revenue</span>
+                  <strong>₦{formatNumber(stats.totalRevenue)}</strong>
+                </div>
+              </div>
+            </section>
           )}
-        </section>
-      </main>
-    </div>
+
+          {/* EVENTS */}
+          <section className="dashboard-events">
+            <div className="section-heading">
+              <div>
+                <span>
+                  {isOrganizer ? "EVENT MANAGEMENT" : "YOUR TICKETS"}
+                </span>
+                <h2>
+                  {isOrganizer ? "Your Events Performance" : "Manage Your Tickets"}
+                </h2>
+              </div>
+
+              {isOrganizer && events.length > 0 && (
+                <Link to="/my-events">
+                  View all
+                  <ArrowUpRight size={16} />
+                </Link>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="dashboard-empty">
+                <p>Loading your dashboard...</p>
+              </div>
+            ) : !isOrganizer ? (
+              <div className="dashboard-empty">
+                <div className="empty-icon">
+                  <Ticket size={28} />
+                </div>
+                <h3>Ready for your next event?</h3>
+                <p>Explore upcoming events and find your next experience.</p>
+                <Link to="/events" className="btn btn-primary">
+                  Explore Events
+                </Link>
+              </div>
+            ) : events.length === 0 ? (
+              <div className="dashboard-empty">
+                <div className="empty-icon">
+                  <CalendarDays size={28} />
+                </div>
+                <h3>No events yet</h3>
+                <p>
+                  You haven't created any events yet. Start by creating your
+                  first event.
+                </p>
+                <Link to="/create-event" className="btn btn-primary">
+                  <Plus size={18} />
+                  Create your first event
+                </Link>
+              </div>
+            ) : (
+              <div className="dashboard-event-grid">
+                {events.slice(0, 6).map((event) => {
+                  const eventId = event._id || event.id;
+                  const sold = Number(event.eventTicketsSold) || 0;
+                  const capacity = Number(event.eventCapacity);
+
+                  return (
+                    <article
+                      className="dashboard-event-card"
+                      key={eventId}
+                    >
+                      <Link
+                        to={`/events/${eventId}`}
+                        className="dashboard-event-card-link"
+                      >
+                        <div className="dashboard-event-image">
+                          <img
+                            src={getEventImage(event)}
+                            alt={event.title || "Event"}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = "/placeholder-event.jpg";
+                            }}
+                          />
+                        </div>
+
+                        <div className="dashboard-event-content">
+                          <span>{event.category || "Event"}</span>
+                          <h3>{event.title || "Untitled event"}</h3>
+                          <p style={{ marginBottom: "10px" }}>
+                            {event.venue || event.location || "Venue not specified"}
+                          </p>
+                        </div>
+                      </Link>
+
+                      <div
+                        style={{
+                          background: "#f8f8f6",
+                          border: "1px solid #eee",
+                          borderRadius: "8px",
+                          padding: "10px",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: "10px",
+                          marginTop: "auto",
+                        }}
+                      >
+                        <div>
+                          <span
+                            style={{
+                              fontSize: "10px",
+                              color: "#888",
+                              textTransform: "uppercase",
+                              fontWeight: "bold",
+                              display: "block",
+                            }}
+                          >
+                            Sold
+                          </span>
+                          <strong style={{ fontSize: "13px", color: "#111" }}>
+                            {formatNumber(sold)} /{" "}
+                            {Number.isFinite(capacity)
+                              ? formatNumber(capacity)
+                              : "N/A"}
+                          </strong>
+                        </div>
+
+                        <div style={{ textAlign: "right" }}>
+                          <span
+                            style={{
+                              fontSize: "10px",
+                              color: "#888",
+                              textTransform: "uppercase",
+                              fontWeight: "bold",
+                              display: "block",
+                            }}
+                          >
+                            Earned
+                          </span>
+                          <strong
+                            style={{
+                              fontSize: "13px",
+                              color: "var(--primary)",
+                            }}
+                          >
+                            ₦{formatNumber(event.eventRevenue)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => copyEventLink(eventId)}
+                        disabled={!eventId || copyingId === eventId}
+                        style={{
+                          marginTop: "10px",
+                          width: "100%",
+                          padding: "10px",
+                          background: "white",
+                          border: "1px solid var(--primary)",
+                          color: "var(--primary)",
+                          borderRadius: "8px",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                          gap: "8px",
+                          fontWeight: "bold",
+                          fontSize: "13px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <LinkIcon size={16} />
+                        {copyingId === eventId ? "Copying..." : "Copy Ticket Link"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {copyMessage && (
+              <p
+                role="status"
+                style={{ marginTop: "12px", overflowWrap: "anywhere" }}
+              >
+                {copyMessage}
+              </p>
+            )}
+          </section>
+        </main>
+      </div>
+    </>
   );
 }
 
