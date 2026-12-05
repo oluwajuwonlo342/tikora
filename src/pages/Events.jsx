@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 
@@ -8,12 +7,22 @@ import {
   MapPin,
   Loader,
   Search,
-  Filter
+  Filter,
+  Sparkles,
+  Snowflake,
+  X
 } from 'lucide-react';
 
 import { getAllEvents } from '../services/eventService';
+import { isFestiveSeason } from '../components/SeasonPreloader';
 
 const Events = () => {
+  const festive = isFestiveSeason();
+
+  const [showSeasonToast, setShowSeasonToast] = useState(
+    () => festive && !sessionStorage.getItem('tikora_season_toast_closed')
+  );
+
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,6 +33,23 @@ const Events = () => {
   const selectedCategory = (
     searchParams.get('category') || 'all'
   ).toLowerCase();
+
+  const ambientFlakes = useMemo(
+    () =>
+      Array.from({ length: 16 }, (_, i) => ({
+        id: i,
+        left: `${5 + ((i * 5.8) % 90)}%`,
+        size: 10 + (i % 3) * 4,
+        duration: 8 + (i % 5) * 2.2,
+        delay: -(i * 0.9),
+      })),
+    []
+  );
+
+  const handleCloseToast = () => {
+    sessionStorage.setItem('tikora_season_toast_closed', 'true');
+    setShowSeasonToast(false);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -226,27 +252,162 @@ const Events = () => {
         />
       </Helmet>
 
+      {festive && (
+        <style>{`
+          .tk-discover-banner-festive {
+            position: relative;
+            overflow: hidden;
+          }
+
+          .tk-discover-flake {
+            position: absolute;
+            top: -20px;
+            color: #ff5a36;
+            opacity: 0.22;
+            pointer-events: none;
+            user-select: none;
+            animation: tkDiscoverSnow linear infinite;
+          }
+
+          @keyframes tkDiscoverSnow {
+            0% {
+              transform: translateY(-10px) translateX(0px) rotate(0deg);
+            }
+            50% {
+              transform: translateY(160px) translateX(14px) rotate(180deg);
+            }
+            100% {
+              transform: translateY(330px) translateX(-10px) rotate(360deg);
+            }
+          }
+
+          @keyframes tkToastSlideUp {
+            0% {
+              opacity: 0;
+              transform: translateY(24px) scale(0.96);
+            }
+            100% {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+          }
+
+          .tk-season-toast {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            z-index: 900;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            max-width: min(390px, calc(100vw - 44px));
+            padding: 14px 16px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #1b110f 0%, #140d0c 100%);
+            border: 1.5px solid rgba(255, 90, 54, 0.55);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 28px rgba(255, 90, 54, 0.2);
+            color: #f9fafb;
+            animation: tkToastSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          }
+
+          .tk-season-toast-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(255, 90, 54, 0.16);
+            border: 1px solid rgba(255, 90, 54, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ff5a36;
+          }
+
+          .tk-season-toast-close {
+            background: transparent;
+            border: none;
+            color: #fca5a5;
+            cursor: pointer;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            flex-shrink: 0;
+            transition: color 0.2s ease, background 0.2s ease;
+          }
+
+          .tk-season-toast-close:hover {
+            color: #ffffff;
+            background: rgba(255, 90, 54, 0.25);
+          }
+        `}</style>
+      )}
+
       <div className="discover-page">
 
         {/* Discover Banner */}
-        <div className="discover-banner">
-          <h1>Explore Amazing Events</h1>
+        <div
+          className={`discover-banner ${
+            festive ? 'tk-discover-banner-festive' : ''
+          }`}
+        >
+          {festive &&
+            ambientFlakes.map((flake) => (
+              <span
+                key={flake.id}
+                className="tk-discover-flake"
+                aria-hidden="true"
+                style={{
+                  left: flake.left,
+                  fontSize: `${flake.size}px`,
+                  animationDuration: `${flake.duration}s`,
+                  animationDelay: `${flake.delay}s`,
+                }}
+              >
+                ❄
+              </span>
+            ))}
 
-          <p>
-            Discover and book tickets for concerts, parties,
-            workshops, and unmissable experiences around you.
-          </p>
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            {festive && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 13px',
+                  borderRadius: '999px',
+                  background: 'rgba(255, 90, 54, 0.14)',
+                  border: '1px solid rgba(255, 90, 54, 0.35)',
+                  color: '#ff5a36',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  marginBottom: '12px',
+                }}
+              >
+                <Sparkles size={13} /> Season’s Greetings • Holiday & Detty December Lineup
+              </span>
+            )}
 
-          <div className="discover-search-wrapper">
-            <Search size={22} />
+            <h1>Explore Amazing Events</h1>
 
-            <input
-              type="text"
-              placeholder="Search by event title, venue, or location..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label="Search events"
-            />
+            <p>
+              Discover and book tickets for concerts, parties,
+              workshops, and unmissable experiences around you.
+            </p>
+
+            <div className="discover-search-wrapper">
+              <Search size={22} />
+
+              <input
+                type="text"
+                placeholder="Search by event title, venue, or location..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                aria-label="Search events"
+              />
+            </div>
           </div>
         </div>
 
@@ -465,6 +626,49 @@ const Events = () => {
           )}
 
         </div>
+
+        {/* BOTTOM-RIGHT SEASON'S GREETINGS TOAST CARD (Auto-vanishes after festive period) */}
+        {festive && showSeasonToast && (
+          <aside className="tk-season-toast" role="status" aria-live="polite">
+            <div className="tk-season-toast-icon" aria-hidden="true">
+              <Snowflake size={22} />
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <strong
+                style={{
+                  display: 'block',
+                  color: '#ff5a36',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  marginBottom: '3px',
+                }}
+              >
+                Season’s Greetings!
+              </strong>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13px',
+                  lineHeight: 1.45,
+                  color: '#f3f4f6',
+                }}
+              >
+                Warm festive wishes from Tikora — thank you for an incredible year.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCloseToast}
+              className="tk-season-toast-close"
+              aria-label="Close season's greetings message"
+            >
+              <X size={17} />
+            </button>
+          </aside>
+        )}
+
       </div>
     </>
   );
