@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -11,6 +11,7 @@ import {
   GraduationCap,
   MapPin,
   CalendarDays,
+  Tag,
 } from "lucide-react";
 
 import { getAllEvents } from "../../services/eventService";
@@ -24,9 +25,41 @@ const categories = [
   { id: "education", name: "Education", icon: GraduationCap },
 ];
 
+// Maps search keywords & aliases to your 14 exact platform category IDs
+const CATEGORY_KEYWORDS = [
+  { id: "music", label: "Music & Concerts", keywords: ["music", "concert", "concerts", "show", "live band"] },
+  { id: "party", label: "Party & Nightlife", keywords: ["party", "parties", "nightlife", "club", "rave"] },
+  { id: "tech", label: "Tech & Innovation", keywords: ["tech", "technology", "hackathon", "coding", "software", "startup", "ai", "innovation"] },
+  { id: "church", label: "Church & Faith", keywords: ["church", "faith", "christian", "worship", "crusade", "gospel", "fellowship", "ministry"] },
+  { id: "campus", label: "Campus & Student Life", keywords: ["campus", "student", "students", "sug", "school", "university", "polytechnic", "college", "freshers"] },
+  { id: "business", label: "Business & Networking", keywords: ["business", "networking", "corporate", "summit", "conference", "seminar"] },
+  { id: "comedy", label: "Comedy & Entertainment", keywords: ["comedy", "standup", "stand-up", "laugh", "comedian", "open mic"] },
+  { id: "arts", label: "Arts & Culture", keywords: ["art", "arts", "culture", "cultural", "exhibition", "theater", "theatre"] },
+  { id: "sports", label: "Sports & Fitness", keywords: ["sport", "sports", "fitness", "football", "marathon", "gym", "tournament"] },
+  { id: "education", label: "Education & Workshops", keywords: ["education", "workshop", "workshops", "training", "masterclass", "class", "academic"] },
+  { id: "festival", label: "Festival & Carnival", keywords: ["festival", "festivals", "carnival", "fest"] },
+  { id: "food", label: "Food & Drinks", keywords: ["food", "drinks", "drink", "brunch", "tasting", "culinary", "eat"] },
+  { id: "fashion", label: "Fashion & Beauty", keywords: ["fashion", "beauty", "runway", "style", "makeup"] },
+  { id: "charity", label: "Charity & Community", keywords: ["charity", "ngo", "community", "fundraiser", "donation", "outreach"] },
+];
+
+const findMatchingCategory = (query) => {
+  const q = query.toLowerCase().trim();
+  if (!q) return null;
+  return (
+    CATEGORY_KEYWORDS.find(
+      (cat) => cat.id === q || cat.keywords.some((kw) => kw === q)
+    ) || null
+  );
+};
+
 function Home() {
   const navigate = useNavigate();
+  const searchWrapperRef = useRef(null);
+
   const [searchQuery, setSearchQuery] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [allEvents, setAllEvents] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,12 +71,12 @@ function Home() {
           ? data
           : data?.events || data?.data?.events || [];
 
-        // Filter out drafts and grab only the latest 3 for the homepage
-        const publishedEvents = eventsList
-          .filter((event) => event && event.status !== "draft")
-          .slice(0, 3);
+        const publishedEvents = eventsList.filter(
+          (event) => event && event.status !== "draft"
+        );
 
-        setEvents(publishedEvents);
+        setAllEvents(publishedEvents);
+        setEvents(publishedEvents.slice(0, 3));
       } catch (err) {
         console.error("Failed to load trending events:", err);
       } finally {
@@ -54,14 +87,76 @@ function Home() {
     fetchTrendingEvents();
   }, []);
 
+  // Close live search dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const trimmedQuery = searchQuery.trim();
+  const lowerQuery = trimmedQuery.toLowerCase();
+
+  // Live dropdown matches
+  const matchedCategories = lowerQuery
+    ? CATEGORY_KEYWORDS.filter(
+        (cat) =>
+          cat.label.toLowerCase().includes(lowerQuery) ||
+          cat.keywords.some((kw) => kw.includes(lowerQuery))
+      ).slice(0, 2)
+    : [];
+
+  const matchedEvents = lowerQuery
+    ? allEvents
+        .filter(
+          (ev) =>
+            ev.title?.toLowerCase().includes(lowerQuery) ||
+            ev.venue?.toLowerCase().includes(lowerQuery) ||
+            ev.location?.toLowerCase().includes(lowerQuery)
+        )
+        .slice(0, 4)
+    : [];
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
+    setShowDropdown(false);
+
+    if (!trimmedQuery) {
       navigate("/events");
-    } else {
-      navigate(`/events?search=${encodeURIComponent(trimmed)}`);
+      return;
     }
+
+    // 1. If the search matches a category (e.g. "church", "tech", "party"), go to that category
+    const categoryMatch = findMatchingCategory(trimmedQuery);
+    if (categoryMatch) {
+      navigate(`/events?category=${categoryMatch.id}`);
+      return;
+    }
+
+    // 2. If there's an exact event title match, or only 1 event matches the title, go straight to that event
+    const titleMatches = allEvents.filter((ev) =>
+      ev.title?.toLowerCase().includes(lowerQuery)
+    );
+    const exactTitleMatch = titleMatches.find(
+      (ev) => ev.title?.toLowerCase() === lowerQuery
+    );
+
+    if (exactTitleMatch) {
+      navigate(`/events/${exactTitleMatch._id}`);
+      return;
+    }
+
+    if (titleMatches.length === 1) {
+      navigate(`/events/${titleMatches[0]._id}`);
+      return;
+    }
+
+    // 3. Otherwise open the Events page filtered by the search text
+    navigate(`/events?search=${encodeURIComponent(trimmedQuery)}`);
   };
 
   return (
@@ -85,19 +180,135 @@ function Home() {
             workshops and experiences happening around you.
           </p>
 
-          <form className="search-box" onSubmit={handleSearchSubmit}>
-            <Search size={22} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search events, venues, or cities..."
-              aria-label="Search events"
-            />
-            <button type="submit" className="btn btn-primary">
-              Search
-            </button>
-          </form>
+          <div
+            ref={searchWrapperRef}
+            style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}
+          >
+            <form className="search-box" onSubmit={handleSearchSubmit}>
+              <Search size={22} />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => setShowDropdown(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setShowDropdown(true);
+                }}
+                placeholder="Search event name or category (e.g. Church, Tech)..."
+                aria-label="Search events or categories"
+              />
+              <button type="submit" className="btn btn-primary">
+                Search
+              </button>
+            </form>
+
+            {/* Instant Live Results Dropdown */}
+            {showDropdown &&
+              trimmedQuery.length > 0 &&
+              (matchedCategories.length > 0 || matchedEvents.length > 0) && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 8px)",
+                    left: 0,
+                    right: 0,
+                    background: "#ffffff",
+                    borderRadius: "16px",
+                    boxShadow: "0 18px 45px rgba(0, 0, 0, 0.16)",
+                    border: "1px solid #eee",
+                    zIndex: 50,
+                    overflow: "hidden",
+                    textAlign: "left",
+                  }}
+                >
+                  {/* Matching Categories */}
+                  {matchedCategories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={`/events?category=${cat.id}`}
+                      onClick={() => setShowDropdown(false)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "12px 16px",
+                        borderBottom: "1px solid #f3f4f6",
+                        textDecoration: "none",
+                        color: "#111",
+                        background: "#fff8f6",
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "14px" }}>
+                        <Tag size={16} color="#ff5a36" />
+                        <span>
+                          Browse <strong>{cat.label}</strong> category
+                        </span>
+                      </span>
+                      <ArrowRight size={16} color="#ff5a36" />
+                    </Link>
+                  ))}
+
+                  {/* Matching Events */}
+                  {matchedEvents.map((ev) => (
+                    <Link
+                      key={ev._id}
+                      to={`/events/${ev._id}`}
+                      onClick={() => setShowDropdown(false)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "12px",
+                        padding: "11px 16px",
+                        borderBottom: "1px solid #f3f4f6",
+                        textDecoration: "none",
+                        color: "#111",
+                      }}
+                    >
+                      {ev.image ? (
+                        <img
+                          src={ev.image}
+                          alt={ev.title}
+                          style={{
+                            width: "44px",
+                            height: "44px",
+                            borderRadius: "8px",
+                            objectFit: "cover",
+                            flexShrink: 0,
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: "44px",
+                            height: "44px",
+                            borderRadius: "8px",
+                            background: "#eee",
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <strong
+                          style={{
+                            display: "block",
+                            fontSize: "14px",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {ev.title}
+                        </strong>
+                        <span style={{ fontSize: "12px", color: "#666", textTransform: "capitalize" }}>
+                          {ev.category} • {ev.venue || ev.location}
+                        </span>
+                      </div>
+                      <ArrowRight size={16} color="#999" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+          </div>
 
           <div className="hero-links">
             <span>Popular:</span>
@@ -174,13 +385,11 @@ function Home() {
               </div>
             ) : (
               events.map((event) => {
-                // Calculate the lowest ticket price dynamically
                 const startingPrice =
                   event.tickets?.length > 0
                     ? Math.min(...event.tickets.map((t) => t.price))
                     : 0;
 
-                // Format the date nicely in Nigeria local time
                 const formattedDate = new Date(event.date).toLocaleDateString(
                   "en-NG",
                   {
