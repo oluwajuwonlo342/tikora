@@ -13,6 +13,8 @@ import {
   CalendarDays,
   Tag,
   Sparkles,
+  Snowflake,
+  X,
 } from "lucide-react";
 
 import { getAllEvents } from "../../services/eventService";
@@ -60,6 +62,9 @@ function Home() {
   const searchWrapperRef = useRef(null);
   const festive = isFestiveSeason();
 
+  const [showSeasonToast, setShowSeasonToast] = useState(
+    () => festive && !sessionStorage.getItem("tikora_home_toast_closed")
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [allEvents, setAllEvents] = useState([]);
@@ -113,6 +118,11 @@ function Home() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const handleCloseToast = () => {
+    sessionStorage.setItem("tikora_home_toast_closed", "true");
+    setShowSeasonToast(false);
+  };
 
   const trimmedQuery = searchQuery.trim();
   const lowerQuery = trimmedQuery.toLowerCase();
@@ -216,6 +226,67 @@ function Home() {
             background: linear-gradient(90deg, rgba(255, 90, 54, 0.12), rgba(250, 204, 21, 0.16)) !important;
             border: 1px solid rgba(255, 90, 54, 0.28) !important;
             color: #c2410c !important;
+          }
+
+          @keyframes tkToastSlideUp {
+            0% {
+              opacity: 0;
+              transform: translateY(24px) scale(0.96);
+            }
+            100% {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+          }
+
+          .tk-season-toast {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            z-index: 900;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            max-width: min(390px, calc(100vw - 44px));
+            padding: 14px 16px;
+            border-radius: 18px;
+            background: #14120e;
+            border: 1.5px solid rgba(234, 179, 8, 0.42);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(234, 179, 8, 0.1);
+            color: #f3f4f6;
+            animation: tkToastSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          }
+
+          .tk-season-toast-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(234, 179, 8, 0.12);
+            border: 1px solid rgba(234, 179, 8, 0.38);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #38bdf8;
+          }
+
+          .tk-season-toast-close {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            flex-shrink: 0;
+            transition: color 0.2s ease, background 0.2s ease;
+          }
+
+          .tk-season-toast-close:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.08);
           }
         `}</style>
       )}
@@ -579,6 +650,48 @@ function Home() {
           </div>
         </div>
       </section>
+
+      {/* BOTTOM-LEFT SEASON'S GREETINGS TOAST CARD (Auto-vanishes after festive period) */}
+      {festive && showSeasonToast && (
+        <aside className="tk-season-toast" role="status" aria-live="polite">
+          <div className="tk-season-toast-icon" aria-hidden="true">
+            <Snowflake size={22} />
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong
+              style={{
+                display: "block",
+                color: "#facc15",
+                fontSize: "15px",
+                fontWeight: 800,
+                marginBottom: "3px",
+              }}
+            >
+              Season’s Greetings!
+            </strong>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "13px",
+                lineHeight: 1.45,
+                color: "#e5e7eb",
+              }}
+            >
+              Warm festive wishes from Tikora — thank you for an incredible year.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCloseToast}
+            className="tk-season-toast-close"
+            aria-label="Close season's greetings message"
+          >
+            <X size={17} />
+          </button>
+        </aside>
+      )}
     </main>
   );
 }
