@@ -1,13 +1,24 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { Sparkles, ArrowRight } from "lucide-react";
 
-const DURATION_MS = 5000; // 5 seconds (smooth, festive, and non-intrusive)
+const DURATION_MS = 5000;
+
+// Active every year from December 1 through January 5 (Lagos time)
+export const isFestiveSeason = () => {
+  const lagosNow = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" })
+  );
+  const month = lagosNow.getMonth() + 1; // 1 = Jan, 12 = Dec
+  const day = lagosNow.getDate();
+
+  return (month === 12 && day >= 1) || (month === 1 && day <= 5);
+};
 
 const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
+  const active = isFestiveSeason();
   const [progress, setProgress] = useState(0);
   const [exiting, setExiting] = useState(false);
 
-  // Generate 45 randomized snowflakes once so they fall smoothly
   const snowflakes = useMemo(
     () =>
       Array.from({ length: 45 }, (_, i) => ({
@@ -22,6 +33,12 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
   );
 
   useEffect(() => {
+    // If festive period has ended, notify parent immediately and render nothing
+    if (!active) {
+      if (onComplete) onComplete();
+      return;
+    }
+
     const start = performance.now();
     let frameId;
 
@@ -39,7 +56,10 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
 
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, []);
+  }, [active]);
+
+  // Vanish completely outside the festive period
+  if (!active) return null;
 
   const triggerExit = () => {
     setExiting((prev) => {
@@ -97,7 +117,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           pointer-events: none;
         }
 
-        /* Falling Snowflakes */
         .tk-snowflake {
           position: absolute;
           top: -24px;
@@ -108,18 +127,11 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
         }
 
         @keyframes tkSnowFall {
-          0% {
-            transform: translateY(-20px) translateX(0px) rotate(0deg);
-          }
-          50% {
-            transform: translateY(50vh) translateX(18px) rotate(180deg);
-          }
-          100% {
-            transform: translateY(105vh) translateX(-12px) rotate(360deg);
-          }
+          0% { transform: translateY(-20px) translateX(0px) rotate(0deg); }
+          50% { transform: translateY(50vh) translateX(18px) rotate(180deg); }
+          100% { transform: translateY(105vh) translateX(-12px) rotate(360deg); }
         }
 
-        /* Snowy Ground Hill */
         .tk-snow-ground {
           position: absolute;
           bottom: -45px;
@@ -132,7 +144,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           z-index: 2;
         }
 
-        /* Center Content */
         .tk-season-content {
           position: relative;
           z-index: 5;
@@ -178,7 +189,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           max-width: 440px;
         }
 
-        /* Three Snowmen Trio Stage */
         .tk-snowmen-trio {
           display: flex;
           align-items: flex-end;
@@ -226,7 +236,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           100% { transform: scale(0.84) rotate(-5deg); }
         }
 
-        /* Snowman Hat */
         .tk-hat-top {
           width: 30px;
           height: 22px;
@@ -250,7 +259,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           z-index: 3;
         }
 
-        /* Snowman Head */
         .tk-snow-head {
           width: 44px;
           height: 44px;
@@ -272,7 +280,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
         .tk-eye.l { left: 13px; }
         .tk-eye.r { right: 13px; }
 
-        /* Carrot Nose */
         .tk-carrot {
           position: absolute;
           top: 21px;
@@ -284,7 +291,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           border-left: 13px solid #ff5a36;
         }
 
-        /* Smile Dots */
         .tk-smile {
           position: absolute;
           bottom: 9px;
@@ -295,7 +301,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           border-radius: 50%;
         }
 
-        /* Scarf */
         .tk-scarf {
           width: 40px;
           height: 9px;
@@ -320,7 +325,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           transform: rotate(-12deg);
         }
 
-        /* Snowman Torso */
         .tk-snow-body {
           width: 66px;
           height: 64px;
@@ -343,7 +347,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           border-radius: 50%;
         }
 
-        /* Waving Stick Arms */
         .tk-arm {
           position: absolute;
           top: 18px;
@@ -372,7 +375,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           100% { transform: rotate(20deg); }
         }
 
-        /* Progress Bar */
         .tk-season-progress {
           width: 100%;
           max-width: 300px;
@@ -413,7 +415,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
       `}</style>
 
       <div className={`tk-snow-preloader ${exiting ? "exiting" : ""}`} role="status" aria-live="polite">
-        {/* Falling Snowflakes */}
         {snowflakes.map((flake) => (
           <span
             key={flake.id}
@@ -431,7 +432,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           </span>
         ))}
 
-        {/* Snowy Hill Floor */}
         <div className="tk-snow-ground" aria-hidden="true" />
 
         <div className="tk-season-content">
@@ -445,9 +445,7 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
 
           <p className="tk-season-sub">{current.subtitle}</p>
 
-          {/* THREE SNOWMEN */}
           <div className="tk-snowmen-trio" aria-hidden="true">
-            {/* Snowman 1 (Left) */}
             <div className="tk-snowman left">
               <div className="tk-hat-top" />
               <div className="tk-hat-brim" />
@@ -468,7 +466,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
               </div>
             </div>
 
-            {/* Snowman 2 (Center Hero with Santa Hat & Tikora Orange Scarf) */}
             <div className="tk-snowman center">
               <div className="tk-hat-top santa" />
               <div className="tk-snow-head">
@@ -489,7 +486,6 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
               </div>
             </div>
 
-            {/* Snowman 3 (Right) */}
             <div className="tk-snowman right">
               <div className="tk-hat-top" />
               <div className="tk-hat-brim" />
