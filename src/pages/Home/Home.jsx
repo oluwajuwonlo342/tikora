@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -12,9 +12,11 @@ import {
   MapPin,
   CalendarDays,
   Tag,
+  Sparkles,
 } from "lucide-react";
 
 import { getAllEvents } from "../../services/eventService";
+import { isFestiveSeason } from "../../components/SeasonPreloader";
 
 const categories = [
   { id: "music", name: "Music", icon: Music },
@@ -56,12 +58,26 @@ const findMatchingCategory = (query) => {
 function Home() {
   const navigate = useNavigate();
   const searchWrapperRef = useRef(null);
+  const festive = isFestiveSeason();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [allEvents, setAllEvents] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Subtle ambient snow particles for the hero section during festive season
+  const ambientFlakes = useMemo(
+    () =>
+      Array.from({ length: 18 }, (_, i) => ({
+        id: i,
+        left: `${4 + ((i * 5.3) % 92)}%`,
+        size: 10 + (i % 3) * 4,
+        duration: 8 + (i % 5) * 2.2,
+        delay: -(i * 0.9),
+      })),
+    []
+  );
 
   useEffect(() => {
     const fetchTrendingEvents = async () => {
@@ -161,13 +177,80 @@ function Home() {
 
   return (
     <main>
+      {festive && (
+        <style>{`
+          .tk-hero-festive {
+            position: relative;
+            overflow: hidden;
+            background-image: radial-gradient(
+              circle at 50% 0%,
+              rgba(255, 90, 54, 0.08) 0%,
+              rgba(250, 204, 21, 0.05) 38%,
+              transparent 72%
+            );
+          }
+
+          .tk-hero-flake {
+            position: absolute;
+            top: -20px;
+            color: #ff5a36;
+            opacity: 0.22;
+            pointer-events: none;
+            user-select: none;
+            animation: tkGentleSnow linear infinite;
+          }
+
+          @keyframes tkGentleSnow {
+            0% {
+              transform: translateY(-10px) translateX(0px) rotate(0deg);
+            }
+            50% {
+              transform: translateY(210px) translateX(14px) rotate(180deg);
+            }
+            100% {
+              transform: translateY(440px) translateX(-10px) rotate(360deg);
+            }
+          }
+
+          .tk-festive-badge {
+            background: linear-gradient(90deg, rgba(255, 90, 54, 0.12), rgba(250, 204, 21, 0.16)) !important;
+            border: 1px solid rgba(255, 90, 54, 0.28) !important;
+            color: #c2410c !important;
+          }
+        `}</style>
+      )}
+
       {/* HERO */}
-      <section className="hero">
-        <div className="container hero-content">
-          <div className="hero-badge">
-            <span></span>
-            Discover what's happening around you
-          </div>
+      <section className={`hero ${festive ? "tk-hero-festive" : ""}`}>
+        {festive &&
+          ambientFlakes.map((flake) => (
+            <span
+              key={flake.id}
+              className="tk-hero-flake"
+              aria-hidden="true"
+              style={{
+                left: flake.left,
+                fontSize: `${flake.size}px`,
+                animationDuration: `${flake.duration}s`,
+                animationDelay: `${flake.delay}s`,
+              }}
+            >
+              ❄
+            </span>
+          ))}
+
+        <div className="container hero-content" style={{ position: "relative", zIndex: 2 }}>
+          {festive ? (
+            <div className="hero-badge tk-festive-badge">
+              <Sparkles size={14} color="#ff5a36" />
+              Season’s Greetings • Explore Holiday & Detty December Events
+            </div>
+          ) : (
+            <div className="hero-badge">
+              <span></span>
+              Discover what's happening around you
+            </div>
+          )}
 
           <h1>
             Find your next
