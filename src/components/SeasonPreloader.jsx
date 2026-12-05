@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { Sparkles, ArrowRight } from "lucide-react";
 
-const DURATION_MS = 5000;
+const DURATION_MS = 20000; // 20 seconds
 
 // Active every year from December 1 through January 5 (Lagos time)
 export const isFestiveSeason = () => {
@@ -91,6 +91,10 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
 
   const current = roleConfig[role] || roleConfig.user;
   const firstName = userName ? userName.split(" ")[0] : "";
+  const secondsLeft = Math.max(
+    0,
+    Math.ceil(((100 - progress) / 100) * (DURATION_MS / 1000))
+  );
 
   return (
     <>
@@ -390,6 +394,13 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           transition: width 0.1s linear;
         }
 
+        .tk-season-timer {
+          margin-top: 8px;
+          font-size: 11px;
+          font-family: monospace;
+          color: #94a3b8;
+        }
+
         .tk-season-skip {
           position: fixed;
           top: 22px;
@@ -509,6 +520,9 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
 
           <div className="tk-season-progress">
             <div className="tk-season-progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+          <div className="tk-season-timer">
+            Entering dashboard in {secondsLeft}s...
           </div>
         </div>
 
