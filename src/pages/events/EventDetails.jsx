@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calendar, MapPin, Ticket as TicketIcon, Loader } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Ticket as TicketIcon, Loader, X, ZoomIn } from 'lucide-react';
 import axios from 'axios';
 import TicketPurchaseModal from '../../components/TicketPurchaseModal'; 
 
@@ -14,6 +14,7 @@ const EventDetails = () => {
   // Modal and Selection State
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [preSelectedTicketId, setPreSelectedTicketId] = useState(null);
+  const [showImageLightbox, setShowImageLightbox] = useState(false);
 
   const token = localStorage.getItem('token');
 
@@ -32,6 +33,16 @@ const EventDetails = () => {
     };
     fetchEventDetails();
   }, [id]);
+
+  // Close image popup on Escape key press
+  useEffect(() => {
+    if (!showImageLightbox) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowImageLightbox(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showImageLightbox]);
 
   if (loading) return <div style={{textAlign: 'center', padding: '100px'}}><Loader size={40} className="animate-spin" /></div>;
   if (error || !event) return <div style={{textAlign: 'center', padding: '100px', color: 'red'}}>{error || 'Event not found'}</div>;
@@ -67,33 +78,122 @@ const EventDetails = () => {
         {token ? "Back to Dashboard" : "Back to Events"}
       </Link>
 
-      {/* Full-Width, Natural-Height Flier Container (No Black Sidebars or Cropping) */}
+      {/* Full-Width, Natural-Height Flier Container (Click to Expand) */}
       <div 
         className="event-banner" 
+        onClick={() => event.image && setShowImageLightbox(true)}
+        role={event.image ? "button" : undefined}
+        tabIndex={event.image ? 0 : undefined}
+        onKeyDown={(e) => event.image && (e.key === 'Enter' || e.key === ' ') && setShowImageLightbox(true)}
         style={{ 
+          position: 'relative',
           width: '100%', 
+          height: 'auto',
+          backgroundColor: 'transparent',
           borderRadius: '16px', 
           overflow: 'hidden', 
-          marginBottom: '40px' 
+          marginBottom: '40px',
+          cursor: event.image ? 'zoom-in' : 'default'
         }}
       >
         {event.image ? (
-          <img 
-            src={event.image} 
-            alt={event.title} 
-            style={{ 
-              width: '100%', 
-              height: 'auto', 
-              display: 'block',
-              borderRadius: '16px'
-            }} 
-          />
+          <>
+            <img 
+              src={event.image} 
+              alt={event.title} 
+              style={{ 
+                width: '100%', 
+                height: 'auto', 
+                display: 'block',
+                borderRadius: '16px'
+              }} 
+            />
+            <span
+              style={{
+                position: 'absolute',
+                bottom: '14px',
+                right: '14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'rgba(17, 17, 17, 0.72)',
+                color: '#fff',
+                padding: '7px 12px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: 600,
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              <ZoomIn size={14} /> View Full Flier
+            </span>
+          </>
         ) : (
           <div style={{ padding: '100px 20px', textAlign: 'center', background: '#f3f4f6', color: '#6b7280', fontWeight: 'bold' }}>
             No Image Available
           </div>
         )}
       </div>
+
+      {/* Full-Image Lightbox Popup */}
+      {showImageLightbox && event.image && (
+        <div
+          onClick={() => setShowImageLightbox(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full event flier preview"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(0, 0, 0, 0.9)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            cursor: 'zoom-out',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowImageLightbox(false)}
+            aria-label="Close full image"
+            style={{
+              position: 'fixed',
+              top: '20px',
+              right: '20px',
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              background: 'rgba(20, 20, 20, 0.85)',
+              color: '#fff',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              zIndex: 10000,
+            }}
+          >
+            <X size={22} />
+          </button>
+
+          <img
+            src={event.image}
+            alt={event.title}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '95vw',
+              maxHeight: '92vh',
+              width: 'auto',
+              height: 'auto',
+              objectFit: 'contain',
+              borderRadius: '12px',
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.65)',
+              cursor: 'default',
+            }}
+          />
+        </div>
+      )}
 
       <div className="event-layout" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '40px' }}>
         <div className="event-main">
