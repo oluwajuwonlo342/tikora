@@ -1,699 +1,473 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
+
 import {
-  Search,
-  ArrowRight,
-  Music,
-  PartyPopper,
-  BriefcaseBusiness,
-  Palette,
-  Trophy,
-  GraduationCap,
+  Calendar,
   MapPin,
-  CalendarDays,
-  Tag,
-  Sparkles,
-  Snowflake,
-  X,
-} from "lucide-react";
+  Loader,
+  Search,
+  Filter
+} from 'lucide-react';
 
-import { getAllEvents } from "../../services/eventService";
-import { isFestiveSeason } from "../../components/SeasonPreloader";
+import { getAllEvents } from '../services/eventService';
 
-const categories = [
-  { id: "music", name: "Music", icon: Music },
-  { id: "party", name: "Parties", icon: PartyPopper },
-  { id: "business", name: "Business", icon: BriefcaseBusiness },
-  { id: "arts", name: "Arts", icon: Palette },
-  { id: "sports", name: "Sports", icon: Trophy },
-  { id: "education", name: "Education", icon: GraduationCap },
-];
-
-// Maps search keywords & aliases to your 14 exact platform category IDs
-const CATEGORY_KEYWORDS = [
-  { id: "music", label: "Music & Concerts", keywords: ["music", "concert", "concerts", "show", "live band"] },
-  { id: "party", label: "Party & Nightlife", keywords: ["party", "parties", "nightlife", "club", "rave"] },
-  { id: "tech", label: "Tech & Innovation", keywords: ["tech", "technology", "hackathon", "coding", "software", "startup", "ai", "innovation"] },
-  { id: "church", label: "Church & Faith", keywords: ["church", "faith", "christian", "worship", "crusade", "gospel", "fellowship", "ministry"] },
-  { id: "campus", label: "Campus & Student Life", keywords: ["campus", "student", "students", "sug", "school", "university", "polytechnic", "college", "freshers"] },
-  { id: "business", label: "Business & Networking", keywords: ["business", "networking", "corporate", "summit", "conference", "seminar"] },
-  { id: "comedy", label: "Comedy & Entertainment", keywords: ["comedy", "standup", "stand-up", "laugh", "comedian", "open mic"] },
-  { id: "arts", label: "Arts & Culture", keywords: ["art", "arts", "culture", "cultural", "exhibition", "theater", "theatre"] },
-  { id: "sports", label: "Sports & Fitness", keywords: ["sport", "sports", "fitness", "football", "marathon", "gym", "tournament"] },
-  { id: "education", label: "Education & Workshops", keywords: ["education", "workshop", "workshops", "training", "masterclass", "class", "academic"] },
-  { id: "festival", label: "Festival & Carnival", keywords: ["festival", "festivals", "carnival", "fest"] },
-  { id: "food", label: "Food & Drinks", keywords: ["food", "drinks", "drink", "brunch", "tasting", "culinary", "eat"] },
-  { id: "fashion", label: "Fashion & Beauty", keywords: ["fashion", "beauty", "runway", "style", "makeup"] },
-  { id: "charity", label: "Charity & Community", keywords: ["charity", "ngo", "community", "fundraiser", "donation", "outreach"] },
-];
-
-const findMatchingCategory = (query) => {
-  const q = query.toLowerCase().trim();
-  if (!q) return null;
-  return (
-    CATEGORY_KEYWORDS.find(
-      (cat) => cat.id === q || cat.keywords.some((kw) => kw === q)
-    ) || null
-  );
-};
-
-function Home() {
-  const navigate = useNavigate();
-  const searchWrapperRef = useRef(null);
-  const festive = isFestiveSeason();
-
-  const [showSeasonToast, setShowSeasonToast] = useState(
-    () => festive && !sessionStorage.getItem("tikora_home_toast_closed")
-  );
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [allEvents, setAllEvents] = useState([]);
+const Events = () => {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
 
-  // Subtle ambient snow particles for the hero section during festive season
-  const ambientFlakes = useMemo(
-    () =>
-      Array.from({ length: 18 }, (_, i) => ({
-        id: i,
-        left: `${4 + ((i * 5.3) % 92)}%`,
-        size: 10 + (i % 3) * 4,
-        duration: 8 + (i % 5) * 2.2,
-        delay: -(i * 0.9),
-      })),
-    []
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const selectedCategory = (
+    searchParams.get('category') || 'all'
+  ).toLowerCase();
 
   useEffect(() => {
-    const fetchTrendingEvents = async () => {
+    let isMounted = true;
+
+    const fetchEvents = async () => {
       try {
+        setLoading(true);
+        setError('');
+
         const data = await getAllEvents();
+
         const eventsList = Array.isArray(data)
           ? data
-          : data?.events || data?.data?.events || [];
+          : Array.isArray(data?.events)
+            ? data.events
+            : Array.isArray(data?.data?.events)
+              ? data.data.events
+              : null;
 
-        const publishedEvents = eventsList.filter(
-          (event) => event && event.status !== "draft"
+        if (!eventsList) {
+          throw new Error(
+            'The server returned an unexpected events response.'
+          );
+        }
+
+        let filtered = eventsList.filter(
+          (event) => event && event.status !== 'draft'
         );
 
-        setAllEvents(publishedEvents);
-        setEvents(publishedEvents.slice(0, 3));
+        if (selectedCategory !== 'all') {
+          filtered = filtered.filter(
+            (event) =>
+              event.category?.toLowerCase() === selectedCategory
+          );
+        }
+
+        if (isMounted) {
+          setEvents(filtered);
+        }
+
       } catch (err) {
-        console.error("Failed to load trending events:", err);
+        console.error('Failed to load events:', err);
+
+        if (isMounted) {
+          setError(
+            err.response?.data?.message ||
+            err.message ||
+            'Failed to load events. Please check your connection.'
+          );
+        }
+
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchTrendingEvents();
-  }, []);
+    fetchEvents();
 
-  // Close live search dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target)) {
-        setShowDropdown(false);
-      }
+    return () => {
+      isMounted = false;
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
-  const handleCloseToast = () => {
-    sessionStorage.setItem("tikora_home_toast_closed", "true");
-    setShowSeasonToast(false);
+  }, [selectedCategory]);
+
+  const handleCategoryChange = (category) => {
+    const updatedParams = new URLSearchParams(searchParams);
+
+    if (category === 'all') {
+      updatedParams.delete('category');
+    } else {
+      updatedParams.set('category', category);
+    }
+
+    setSearchParams(updatedParams);
   };
 
-  const trimmedQuery = searchQuery.trim();
-  const lowerQuery = trimmedQuery.toLowerCase();
+  const displayedEvents = events.filter((event) => {
+    const query = searchTerm.toLowerCase().trim();
 
-  // Live dropdown matches
-  const matchedCategories = lowerQuery
-    ? CATEGORY_KEYWORDS.filter(
-        (cat) =>
-          cat.label.toLowerCase().includes(lowerQuery) ||
-          cat.keywords.some((kw) => kw.includes(lowerQuery))
-      ).slice(0, 2)
-    : [];
-
-  const matchedEvents = lowerQuery
-    ? allEvents
-        .filter(
-          (ev) =>
-            ev.title?.toLowerCase().includes(lowerQuery) ||
-            ev.venue?.toLowerCase().includes(lowerQuery) ||
-            ev.location?.toLowerCase().includes(lowerQuery)
-        )
-        .slice(0, 4)
-    : [];
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setShowDropdown(false);
-
-    if (!trimmedQuery) {
-      navigate("/events");
-      return;
-    }
-
-    // 1. If the search matches a category (e.g. "church", "tech", "party"), go to that category
-    const categoryMatch = findMatchingCategory(trimmedQuery);
-    if (categoryMatch) {
-      navigate(`/events?category=${categoryMatch.id}`);
-      return;
-    }
-
-    // 2. If there's an exact event title match, or only 1 event matches the title, go straight to that event
-    const titleMatches = allEvents.filter((ev) =>
-      ev.title?.toLowerCase().includes(lowerQuery)
+    return (
+      event.title?.toLowerCase().includes(query) ||
+      event.location?.toLowerCase().includes(query) ||
+      event.venue?.toLowerCase().includes(query)
     );
-    const exactTitleMatch = titleMatches.find(
-      (ev) => ev.title?.toLowerCase() === lowerQuery
-    );
+  });
 
-    if (exactTitleMatch) {
-      navigate(`/events/${exactTitleMatch._id}`);
-      return;
+  const categories = [
+    'all',
+    'music',
+    'party',
+    'tech',
+    'church',
+    'campus',
+    'business',
+    'comedy',
+    'arts',
+    'sports',
+    'education',
+    'festival',
+    'food',
+    'fashion',
+    'charity',
+  ];
+
+  const formatEventDate = (dateValue) => {
+    if (!dateValue) return 'Date to be announced';
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+      return 'Date to be announced';
     }
 
-    if (titleMatches.length === 1) {
-      navigate(`/events/${titleMatches[0]._id}`);
-      return;
+    return date.toLocaleDateString('en-NG', {
+      timeZone: 'Africa/Lagos',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  const formatPrice = (tickets) => {
+    if (!Array.isArray(tickets) || tickets.length === 0) {
+      return null;
     }
 
-    // 3. Otherwise open the Events page filtered by the search text
-    navigate(`/events?search=${encodeURIComponent(trimmedQuery)}`);
+    const prices = tickets
+      .map((ticket) => Number(ticket.price))
+      .filter((price) => Number.isFinite(price) && price >= 0);
+
+    return prices.length ? Math.min(...prices) : null;
   };
 
   return (
-    <main>
-      {festive && (
-        <style>{`
-          .tk-hero-festive {
-            position: relative;
-            overflow: hidden;
-            background-image: radial-gradient(
-              circle at 50% 0%,
-              rgba(255, 90, 54, 0.08) 0%,
-              rgba(250, 204, 21, 0.05) 38%,
-              transparent 72%
-            );
-          }
+    <>
+      <Helmet>
+        <title>Upcoming Events in Nigeria | Tikora</title>
 
-          .tk-hero-flake {
-            position: absolute;
-            top: -20px;
-            color: #ff5a36;
-            opacity: 0.22;
-            pointer-events: none;
-            user-select: none;
-            animation: tkGentleSnow linear infinite;
-          }
+        <meta
+          name="description"
+          content="Discover upcoming concerts, parties, festivals, comedy shows and exciting events across Nigeria. Find events and book your tickets securely on Tikora."
+        />
 
-          @keyframes tkGentleSnow {
-            0% {
-              transform: translateY(-10px) translateX(0px) rotate(0deg);
-            }
-            50% {
-              transform: translateY(210px) translateX(14px) rotate(180deg);
-            }
-            100% {
-              transform: translateY(440px) translateX(-10px) rotate(360deg);
-            }
-          }
+        <meta
+          name="keywords"
+          content="Tikora, events in Nigeria, buy event tickets, concerts in Nigeria, upcoming events, online ticket booking"
+        />
 
-          .tk-festive-badge {
-            background: linear-gradient(90deg, rgba(255, 90, 54, 0.12), rgba(250, 204, 21, 0.16)) !important;
-            border: 1px solid rgba(255, 90, 54, 0.28) !important;
-            color: #c2410c !important;
-          }
+        <meta
+          name="robots"
+          content="index, follow"
+        />
 
-          @keyframes tkToastSlideUp {
-            0% {
-              opacity: 0;
-              transform: translateY(24px) scale(0.96);
-            }
-            100% {
-              opacity: 1;
-              transform: translateY(0) scale(1);
-            }
-          }
+        <link
+          rel="canonical"
+          href="https://tikora.onrender.com/events"
+        />
 
-          .tk-season-toast {
-            position: fixed;
-            bottom: 22px;
-            left: 22px;
-            z-index: 900;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            max-width: min(390px, calc(100vw - 44px));
-            padding: 14px 16px;
-            border-radius: 18px;
-            background: #14120e;
-            border: 1.5px solid rgba(234, 179, 8, 0.42);
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(234, 179, 8, 0.1);
-            color: #f3f4f6;
-            animation: tkToastSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-          }
+        <meta
+          property="og:title"
+          content="Upcoming Events in Nigeria | Tikora"
+        />
 
-          .tk-season-toast-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 12px;
-            background: rgba(234, 179, 8, 0.12);
-            border: 1px solid rgba(234, 179, 8, 0.38);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            color: #38bdf8;
-          }
+        <meta
+          property="og:description"
+          content="Discover exciting events, concerts, parties and festivals. Book your tickets on Tikora."
+        />
 
-          .tk-season-toast-close {
-            background: transparent;
-            border: none;
-            color: #9ca3af;
-            cursor: pointer;
-            padding: 4px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 8px;
-            flex-shrink: 0;
-            transition: color 0.2s ease, background 0.2s ease;
-          }
+        <meta
+          property="og:url"
+          content="https://tikora.onrender.com/events"
+        />
 
-          .tk-season-toast-close:hover {
-            color: #ffffff;
-            background: rgba(255, 255, 255, 0.08);
-          }
-        `}</style>
-      )}
+        <meta
+          property="og:type"
+          content="website"
+        />
 
-      {/* HERO */}
-      <section className={`hero ${festive ? "tk-hero-festive" : ""}`}>
-        {festive &&
-          ambientFlakes.map((flake) => (
-            <span
-              key={flake.id}
-              className="tk-hero-flake"
-              aria-hidden="true"
-              style={{
-                left: flake.left,
-                fontSize: `${flake.size}px`,
-                animationDuration: `${flake.duration}s`,
-                animationDelay: `${flake.delay}s`,
-              }}
-            >
-              ❄
-            </span>
-          ))}
+        <meta
+          property="og:site_name"
+          content="Tikora"
+        />
 
-        <div className="container hero-content" style={{ position: "relative", zIndex: 2 }}>
-          {festive ? (
-            <div className="hero-badge tk-festive-badge">
-              <Sparkles size={14} color="#ff5a36" />
-              Season’s Greetings • Explore Holiday & Detty December Events
-            </div>
-          ) : (
-            <div className="hero-badge">
-              <span></span>
-              Discover what's happening around you
-            </div>
-          )}
+        <meta
+          name="twitter:card"
+          content="summary_large_image"
+        />
 
-          <h1>
-            Find your next
-            <br />
-            <span>unforgettable</span> event.
-          </h1>
+        <meta
+          name="twitter:title"
+          content="Upcoming Events in Nigeria | Tikora"
+        />
+
+        <meta
+          name="twitter:description"
+          content="Discover and book tickets for amazing events across Nigeria on Tikora."
+        />
+      </Helmet>
+
+      <div className="discover-page">
+
+        {/* Discover Banner */}
+        <div className="discover-banner">
+          <h1>Explore Amazing Events</h1>
 
           <p>
-            Discover concerts, parties, festivals, conferences,
-            workshops and experiences happening around you.
+            Discover and book tickets for concerts, parties,
+            workshops, and unmissable experiences around you.
           </p>
 
-          <div
-            ref={searchWrapperRef}
-            style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}
-          >
-            <form className="search-box" onSubmit={handleSearchSubmit}>
-              <Search size={22} />
-              <input
-                type="text"
-                value={searchQuery}
-                onFocus={() => setShowDropdown(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setShowDropdown(true);
-                }}
-                placeholder="Search event name or category (e.g. Church, Tech)..."
-                aria-label="Search events or categories"
-              />
-              <button type="submit" className="btn btn-primary">
-                Search
+          <div className="discover-search-wrapper">
+            <Search size={22} />
+
+            <input
+              type="text"
+              placeholder="Search by event title, venue, or location..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Search events"
+            />
+          </div>
+        </div>
+
+        <div className="container">
+
+          {/* Category Filters */}
+          <div className="category-filters">
+            <Filter size={18} className="filter-icon" />
+
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleCategoryChange(cat)}
+                className={`filter-pill ${
+                  selectedCategory === cat ? 'active' : ''
+                }`}
+                style={{ textTransform: 'capitalize' }}
+                aria-pressed={selectedCategory === cat}
+              >
+                {cat}
               </button>
-            </form>
-
-            {/* Instant Live Results Dropdown */}
-            {showDropdown &&
-              trimmedQuery.length > 0 &&
-              (matchedCategories.length > 0 || matchedEvents.length > 0) && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "calc(100% + 8px)",
-                    left: 0,
-                    right: 0,
-                    background: "#ffffff",
-                    borderRadius: "16px",
-                    boxShadow: "0 18px 45px rgba(0, 0, 0, 0.16)",
-                    border: "1px solid #eee",
-                    zIndex: 50,
-                    overflow: "hidden",
-                    textAlign: "left",
-                  }}
-                >
-                  {/* Matching Categories */}
-                  {matchedCategories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      to={`/events?category=${cat.id}`}
-                      onClick={() => setShowDropdown(false)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "12px 16px",
-                        borderBottom: "1px solid #f3f4f6",
-                        textDecoration: "none",
-                        color: "#111",
-                        background: "#fff8f6",
-                      }}
-                    >
-                      <span style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "14px" }}>
-                        <Tag size={16} color="#ff5a36" />
-                        <span>
-                          Browse <strong>{cat.label}</strong> category
-                        </span>
-                      </span>
-                      <ArrowRight size={16} color="#ff5a36" />
-                    </Link>
-                  ))}
-
-                  {/* Matching Events */}
-                  {matchedEvents.map((ev) => (
-                    <Link
-                      key={ev._id}
-                      to={`/events/${ev._id}`}
-                      onClick={() => setShowDropdown(false)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        padding: "11px 16px",
-                        borderBottom: "1px solid #f3f4f6",
-                        textDecoration: "none",
-                        color: "#111",
-                      }}
-                    >
-                      {ev.image ? (
-                        <img
-                          src={ev.image}
-                          alt={ev.title}
-                          style={{
-                            width: "44px",
-                            height: "44px",
-                            borderRadius: "8px",
-                            objectFit: "cover",
-                            flexShrink: 0,
-                          }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: "44px",
-                            height: "44px",
-                            borderRadius: "8px",
-                            background: "#eee",
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <strong
-                          style={{
-                            display: "block",
-                            fontSize: "14px",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {ev.title}
-                        </strong>
-                        <span style={{ fontSize: "12px", color: "#666", textTransform: "capitalize" }}>
-                          {ev.category} • {ev.venue || ev.location}
-                        </span>
-                      </div>
-                      <ArrowRight size={16} color="#999" />
-                    </Link>
-                  ))}
-                </div>
-              )}
+            ))}
           </div>
 
-          <div className="hero-links">
-            <span>Popular:</span>
-            <Link to="/events?category=music">Music</Link>
-            <Link to="/events?category=party">Parties</Link>
-            <Link to="/events?category=tech">Tech</Link>
-            <Link to="/events?category=church">Church</Link>
-            <Link to="/events?category=campus">Campus</Link>
-          </div>
-        </div>
-      </section>
+          {/* Loading State */}
+          {loading ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '100px 0',
+                color: 'var(--primary)',
+              }}
+            >
+              <Loader
+                className="animate-spin"
+                size={45}
+                style={{ margin: '0 auto 15px' }}
+              />
 
-      {/* CATEGORIES */}
-      <section className="section">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Explore categories</h2>
-              <p className="section-subtitle">
-                Find something that matches your vibe.
+              <p style={{ color: '#777', fontWeight: '600' }}>
+                Finding events...
               </p>
             </div>
 
-            <Link to="/categories" className="view-all">
-              View all <ArrowRight size={17} />
-            </Link>
-          </div>
+          ) : error ? (
 
-          <div className="categories-grid">
-            {categories.map((category) => {
-              const Icon = category.icon;
-              return (
-                <Link
-                  to={`/events?category=${category.id}`}
-                  className="category-card"
-                  key={category.id}
-                >
-                  <div className="category-icon">
-                    <Icon size={25} />
-                  </div>
-                  <span>{category.name}</span>
-                  <ArrowRight className="category-arrow" size={18} />
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+            /* Error State */
+            <div className="discover-empty">
+              <p style={{ color: '#d33', fontWeight: 'bold' }}>
+                {error}
+              </p>
 
-      {/* EVENTS */}
-      <section className="section events-section">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Trending events</h2>
-              <p className="section-subtitle">
-                Events people are talking about.
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Try Again
+              </button>
+            </div>
+
+          ) : displayedEvents.length === 0 ? (
+
+            /* Empty State */
+            <div className="discover-empty">
+              <Calendar
+                size={50}
+                color="#ddd"
+                style={{ margin: '0 auto' }}
+              />
+
+              <h3>No events found</h3>
+
+              <p>
+                Try adjusting your search query or category filter.
               </p>
             </div>
 
-            <Link to="/events" className="view-all">
-              Explore events <ArrowRight size={17} />
-            </Link>
-          </div>
+          ) : (
 
-          <div className="events-grid">
-            {loading ? (
-              <div style={{ padding: "2rem", color: "#666" }}>
-                Loading events...
-              </div>
-            ) : events.length === 0 ? (
-              <div style={{ padding: "2rem", color: "#666" }}>
-                No upcoming events currently.
-              </div>
-            ) : (
-              events.map((event) => {
-                const startingPrice =
-                  event.tickets?.length > 0
-                    ? Math.min(...event.tickets.map((t) => t.price))
-                    : 0;
+            /* Events Grid */
+            <div className="events-grid">
 
-                const formattedDate = new Date(event.date).toLocaleDateString(
-                  "en-NG",
-                  {
-                    timeZone: "Africa/Lagos",
-                    month: "short",
-                    day: "2-digit",
-                    year: "numeric",
-                  }
-                );
+              {displayedEvents.map((event) => {
+                const startingPrice = formatPrice(event.tickets);
 
                 return (
                   <Link
+                    key={event._id}
                     to={`/events/${event._id}`}
                     className="event-card"
-                    key={event._id}
                   >
                     <div className="event-image">
+
                       {event.image ? (
-                        <img src={event.image} alt={event.title} />
+                        <img
+                          src={event.image}
+                          alt={event.title || 'Event'}
+                          loading="lazy"
+                        />
                       ) : (
                         <div
                           style={{
-                            width: "100%",
-                            height: "100%",
-                            backgroundColor: "#eee",
+                            width: '100%',
+                            height: '100%',
+                            background: '#eee',
+                            display: 'grid',
+                            placeItems: 'center',
+                            color: '#999',
                           }}
-                        />
+                        >
+                          No Image
+                        </div>
                       )}
+
                       <span
                         className="event-category"
-                        style={{ textTransform: "capitalize" }}
+                        style={{ textTransform: 'capitalize' }}
                       >
-                        {event.category || "Event"}
+                        {event.category || 'Event'}
                       </span>
                     </div>
 
                     <div className="event-content">
-                      <h3>{event.title}</h3>
 
-                      <div className="event-meta">
-                        <CalendarDays size={16} />
-                        {formattedDate}
-                      </div>
+                      <h3>{event.title || 'Untitled Event'}</h3>
 
-                      <div className="event-meta">
-                        <MapPin size={16} />
-                        {event.location || event.venue}
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          marginBottom: '15px',
+                        }}
+                      >
+
+                        <div className="event-meta">
+                          <Calendar
+                            size={16}
+                            style={{ color: 'var(--primary)' }}
+                          />
+
+                          <span>
+                            {formatEventDate(event.date)}
+                          </span>
+                        </div>
+
+                        <div className="event-meta">
+                          <MapPin
+                            size={16}
+                            style={{ color: 'var(--primary)' }}
+                          />
+
+                          <span
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {[event.venue, event.location]
+                              .filter(Boolean)
+                              .join(', ') ||
+                              'Location to be announced'}
+                          </span>
+                        </div>
+
                       </div>
 
                       <div className="event-bottom">
-                        <strong>
-                          {startingPrice === 0
-                            ? "Free"
-                            : `From ₦${startingPrice.toLocaleString()}`}
-                        </strong>
-                        <span className="event-arrow">
-                          <ArrowRight size={18} />
+
+                        <div>
+                          <span
+                            style={{
+                              fontSize: '10px',
+                              color: '#999',
+                              fontWeight: '800',
+                              textTransform: 'uppercase',
+                              letterSpacing: '1px',
+                              display: 'block',
+                            }}
+                          >
+                            Ticket Price
+                          </span>
+
+                          <strong
+                            style={{
+                              fontSize: '18px',
+                              color: '#111',
+                            }}
+                          >
+                            {startingPrice === null
+                              ? 'Price unavailable'
+                              : `₦${startingPrice.toLocaleString('en-NG')}`}
+                          </strong>
+                        </div>
+
+                        <span
+                          className="btn btn-primary"
+                          style={{
+                            padding: '8px 16px',
+                            fontSize: '12px',
+                          }}
+                        >
+                          Get Tickets
                         </span>
+
                       </div>
                     </div>
                   </Link>
                 );
-              })
-            )}
-          </div>
+              })}
+
+            </div>
+          )}
+
         </div>
-      </section>
-
-      {/* CTA */}
-      <section className="creator-cta">
-        <div className="container creator-inner">
-          <div>
-            <span className="cta-label">FOR EVENT ORGANIZERS</span>
-            <h2>
-              Have an event?
-              <br />
-              Fill the room.
-            </h2>
-            <p>
-              Create your event, sell tickets and manage everything from one
-              simple dashboard.
-            </p>
-            <Link to="/create-event" className="btn btn-primary">
-              Create your event
-              <ArrowRight size={18} />
-            </Link>
-            <br />
-            <br />
-            <br />
-            <Link
-              to="/terms"
-              style={{ color: "#666", textDecoration: "none" }}
-            >
-              Terms & Conditions
-            </Link>
-            <br />
-            <Link
-              to="/privacy"
-              style={{ color: "#666", textDecoration: "none" }}
-            >
-              Privacy Policy
-            </Link>
-            <br />
-          </div>
-        </div>
-      </section>
-
-      {/* BOTTOM-LEFT SEASON'S GREETINGS TOAST CARD (Auto-vanishes after festive period) */}
-      {festive && showSeasonToast && (
-        <aside className="tk-season-toast" role="status" aria-live="polite">
-          <div className="tk-season-toast-icon" aria-hidden="true">
-            <Snowflake size={22} />
-          </div>
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <strong
-              style={{
-                display: "block",
-                color: "#facc15",
-                fontSize: "15px",
-                fontWeight: 800,
-                marginBottom: "3px",
-              }}
-            >
-              Season’s Greetings!
-            </strong>
-            <p
-              style={{
-                margin: 0,
-                fontSize: "13px",
-                lineHeight: 1.45,
-                color: "#e5e7eb",
-              }}
-            >
-              Warm festive wishes from Tikora — thank you for an incredible year.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCloseToast}
-            className="tk-season-toast-close"
-            aria-label="Close season's greetings message"
-          >
-            <X size={17} />
-          </button>
-        </aside>
-      )}
-    </main>
+      </div>
+    </>
   );
-}
+};
 
-export default Home;
+export default Events;
