@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Ticket, QrCode, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 
-const DURATION_MS = 500; // 15 seconds
+const DURATION_MS = 100; // 15 seconds
 
 const Preloader = ({ onComplete }) => {
   const [progress, setProgress] = useState(0);
