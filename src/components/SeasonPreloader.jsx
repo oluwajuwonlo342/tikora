@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { Sparkles, ArrowRight } from "lucide-react";
 
-const DURATION_MS = 20000; // 20 seconds
+const DURATION_MS = 1000; // 20 seconds
 
 // Active every year from December 1 through January 5 (Lagos time)
 export const isFestiveSeason = () => {
