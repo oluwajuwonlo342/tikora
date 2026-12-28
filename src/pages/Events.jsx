@@ -16,6 +16,21 @@ import {
 import { getAllEvents } from '../services/eventService';
 import { isFestiveSeason } from '../components/SeasonPreloader';
 
+const isEventPast = (event) => {
+  const referenceDate = event?.endDate || event?.date;
+  if (!referenceDate) return false;
+
+  const parsed = new Date(referenceDate);
+  if (Number.isNaN(parsed.getTime())) return false;
+
+  return parsed.getTime() < Date.now();
+};
+
+const getEventTimestamp = (event) => {
+  const parsed = new Date(event?.date || event?.endDate || '');
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
+};
+
 const Events = () => {
   const festive = isFestiveSeason();
 
@@ -128,15 +143,39 @@ const Events = () => {
     setSearchParams(updatedParams);
   };
 
-  const displayedEvents = events.filter((event) => {
+  const displayedEvents = useMemo(() => {
     const query = searchTerm.toLowerCase().trim();
 
-    return (
-      event.title?.toLowerCase().includes(query) ||
-      event.location?.toLowerCase().includes(query) ||
-      event.venue?.toLowerCase().includes(query)
-    );
-  });
+    const filtered = events.filter((event) => {
+      if (!query) return true;
+      return (
+        event.title?.toLowerCase().includes(query) ||
+        event.location?.toLowerCase().includes(query) ||
+        event.venue?.toLowerCase().includes(query)
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      const aPast = isEventPast(a);
+      const bPast = isEventPast(b);
+
+      // Upcoming events always come before past events
+      if (aPast !== bPast) {
+        return aPast ? 1 : -1;
+      }
+
+      const aTime = getEventTimestamp(a);
+      const bTime = getEventTimestamp(b);
+
+      // Place events without a valid date after dated events in their group
+      if (aTime === null && bTime === null) return 0;
+      if (aTime === null) return 1;
+      if (bTime === null) return -1;
+
+      // Upcoming: soonest first. Past: most recently ended first.
+      return aPast ? bTime - aTime : aTime - bTime;
+    });
+  }, [events, searchTerm]);
 
   const categories = [
     'all',
@@ -251,6 +290,40 @@ const Events = () => {
           content="Discover and book tickets for amazing events across Nigeria on Tikora."
         />
       </Helmet>
+
+      <style>{`
+        .event-card.event-card-past {
+          opacity: 0.78;
+          cursor: not-allowed;
+        }
+
+        .event-card.event-card-past .event-image img {
+          filter: grayscale(40%);
+        }
+
+        .event-ended-badge {
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          background: rgba(17, 24, 39, 0.85);
+          color: #f9fafb;
+          font-size: 11px;
+          font-weight: 700;
+          padding: 4px 10px;
+          border-radius: 999px;
+          letter-spacing: 0.4px;
+          text-transform: uppercase;
+        }
+
+        .btn-event-ended {
+          background: #e5e7eb !important;
+          color: #6b7280 !important;
+          border: 1px solid #d1d5db !important;
+          cursor: not-allowed !important;
+          pointer-events: none;
+          box-shadow: none !important;
+        }
+      `}</style>
 
       {festive && (
         <style>{`
@@ -494,13 +567,10 @@ const Events = () => {
 
               {displayedEvents.map((event) => {
                 const startingPrice = formatPrice(event.tickets);
+                const past = isEventPast(event);
 
-                return (
-                  <Link
-                    key={event._id}
-                    to={`/events/${event._id}`}
-                    className="event-card"
-                  >
+                const cardContent = (
+                  <>
                     <div className="event-image">
 
                       {event.image ? (
@@ -530,6 +600,12 @@ const Events = () => {
                       >
                         {event.category || 'Event'}
                       </span>
+
+                      {past && (
+                        <span className="event-ended-badge">
+                          Past
+                        </span>
+                      )}
                     </div>
 
                     <div className="event-content">
@@ -548,7 +624,7 @@ const Events = () => {
                         <div className="event-meta">
                           <Calendar
                             size={16}
-                            style={{ color: 'var(--primary)' }}
+                            style={{ color: past ? '#9ca3af' : 'var(--primary)' }}
                           />
 
                           <span>
@@ -559,7 +635,7 @@ const Events = () => {
                         <div className="event-meta">
                           <MapPin
                             size={16}
-                            style={{ color: 'var(--primary)' }}
+                            style={{ color: past ? '#9ca3af' : 'var(--primary)' }}
                           />
 
                           <span
@@ -597,7 +673,7 @@ const Events = () => {
                           <strong
                             style={{
                               fontSize: '18px',
-                              color: '#111',
+                              color: past ? '#6b7280' : '#111',
                             }}
                           >
                             {startingPrice === null
@@ -606,18 +682,49 @@ const Events = () => {
                           </strong>
                         </div>
 
-                        <span
-                          className="btn btn-primary"
-                          style={{
-                            padding: '8px 16px',
-                            fontSize: '12px',
-                          }}
-                        >
-                          Get Tickets
-                        </span>
+                        {past ? (
+                          <span
+                            className="btn btn-event-ended"
+                            style={{
+                              padding: '8px 14px',
+                              fontSize: '12px',
+                            }}
+                            aria-disabled="true"
+                          >
+                            Event Ended
+                          </span>
+                        ) : (
+                          <span
+                            className="btn btn-primary"
+                            style={{
+                              padding: '8px 16px',
+                              fontSize: '12px',
+                            }}
+                          >
+                            Get Tickets
+                          </span>
+                        )}
 
                       </div>
                     </div>
+                  </>
+                );
+
+                return past ? (
+                  <div
+                    key={event._id}
+                    className="event-card event-card-past"
+                    aria-disabled="true"
+                  >
+                    {cardContent}
+                  </div>
+                ) : (
+                  <Link
+                    key={event._id}
+                    to={`/events/${event._id}`}
+                    className="event-card"
+                  >
+                    {cardContent}
                   </Link>
                 );
               })}
