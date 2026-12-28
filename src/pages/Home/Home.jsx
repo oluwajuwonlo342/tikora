@@ -20,6 +20,42 @@ import {
 import { getAllEvents } from "../../services/eventService";
 import { isFestiveSeason } from "../../components/SeasonPreloader";
 
+const isEventPast = (event) => {
+  const referenceDate = event?.endDate || event?.date;
+  if (!referenceDate) return false;
+
+  const parsed = new Date(referenceDate);
+  if (Number.isNaN(parsed.getTime())) return false;
+
+  return parsed.getTime() < Date.now();
+};
+
+const getEventTimestamp = (event) => {
+  const parsed = new Date(event?.date || event?.endDate || "");
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
+};
+
+const sortEventsByDate = (list) =>
+  [...list].sort((a, b) => {
+    const aPast = isEventPast(a);
+    const bPast = isEventPast(b);
+
+    // Upcoming events always come before past events
+    if (aPast !== bPast) {
+      return aPast ? 1 : -1;
+    }
+
+    const aTime = getEventTimestamp(a);
+    const bTime = getEventTimestamp(b);
+
+    if (aTime === null && bTime === null) return 0;
+    if (aTime === null) return 1;
+    if (bTime === null) return -1;
+
+    // Upcoming: soonest first. Past: most recently ended first.
+    return aPast ? bTime - aTime : aTime - bTime;
+  });
+
 const categories = [
   { id: "music", name: "Music", icon: Music },
   { id: "party", name: "Parties", icon: PartyPopper },
@@ -92,8 +128,8 @@ function Home() {
           ? data
           : data?.events || data?.data?.events || [];
 
-        const publishedEvents = eventsList.filter(
-          (event) => event && event.status !== "draft"
+        const publishedEvents = sortEventsByDate(
+          eventsList.filter((event) => event && event.status !== "draft")
         );
 
         setAllEvents(publishedEvents);
@@ -163,9 +199,9 @@ function Home() {
       return;
     }
 
-    // 2. If there's an exact event title match, or only 1 event matches the title, go straight to that event
-    const titleMatches = allEvents.filter((ev) =>
-      ev.title?.toLowerCase().includes(lowerQuery)
+    // 2. If there's an exact upcoming event title match, or only 1 upcoming event matches, go straight to it
+    const titleMatches = allEvents.filter(
+      (ev) => ev.title?.toLowerCase().includes(lowerQuery) && !isEventPast(ev)
     );
     const exactTitleMatch = titleMatches.find(
       (ev) => ev.title?.toLowerCase() === lowerQuery
@@ -187,6 +223,41 @@ function Home() {
 
   return (
     <main>
+      <style>{`
+        .event-card.event-card-past {
+          opacity: 0.78;
+          cursor: not-allowed;
+        }
+
+        .event-card.event-card-past .event-image img {
+          filter: grayscale(40%);
+        }
+
+        .event-ended-badge {
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          background: rgba(17, 24, 39, 0.85);
+          color: #f9fafb;
+          font-size: 11px;
+          font-weight: 700;
+          padding: 4px 10px;
+          border-radius: 999px;
+          letter-spacing: 0.4px;
+          text-transform: uppercase;
+        }
+
+        .event-ended-label {
+          font-size: 12px;
+          font-weight: 700;
+          color: #6b7280;
+          background: #e5e7eb;
+          border: 1px solid #d1d5db;
+          padding: 5px 12px;
+          border-radius: 999px;
+        }
+      `}</style>
+
       {festive && (
         <style>{`
           .tk-hero-festive {
@@ -403,63 +474,96 @@ function Home() {
                   ))}
 
                   {/* Matching Events */}
-                  {matchedEvents.map((ev) => (
-                    <Link
-                      key={ev._id}
-                      to={`/events/${ev._id}`}
-                      onClick={() => setShowDropdown(false)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        padding: "11px 16px",
-                        borderBottom: "1px solid #f3f4f6",
-                        textDecoration: "none",
-                        color: "#111",
-                      }}
-                    >
-                      {ev.image ? (
-                        <img
-                          src={ev.image}
-                          alt={ev.title}
-                          style={{
-                            width: "44px",
-                            height: "44px",
-                            borderRadius: "8px",
-                            objectFit: "cover",
-                            flexShrink: 0,
-                          }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: "44px",
-                            height: "44px",
-                            borderRadius: "8px",
-                            background: "#eee",
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <strong
-                          style={{
-                            display: "block",
-                            fontSize: "14px",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {ev.title}
-                        </strong>
-                        <span style={{ fontSize: "12px", color: "#666", textTransform: "capitalize" }}>
-                          {ev.category} • {ev.venue || ev.location}
-                        </span>
+                  {matchedEvents.map((ev) => {
+                    const past = isEventPast(ev);
+                    const rowContent = (
+                      <>
+                        {ev.image ? (
+                          <img
+                            src={ev.image}
+                            alt={ev.title}
+                            style={{
+                              width: "44px",
+                              height: "44px",
+                              borderRadius: "8px",
+                              objectFit: "cover",
+                              flexShrink: 0,
+                              filter: past ? "grayscale(45%)" : "none",
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: "44px",
+                              height: "44px",
+                              borderRadius: "8px",
+                              background: "#eee",
+                              flexShrink: 0,
+                            }}
+                          />
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <strong
+                            style={{
+                              display: "block",
+                              fontSize: "14px",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              color: past ? "#6b7280" : "#111",
+                            }}
+                          >
+                            {ev.title}
+                          </strong>
+                          <span style={{ fontSize: "12px", color: "#666", textTransform: "capitalize" }}>
+                            {ev.category} • {ev.venue || ev.location}
+                          </span>
+                        </div>
+                        {past ? (
+                          <span className="event-ended-label" style={{ fontSize: "10px", padding: "3px 8px" }}>
+                            Past
+                          </span>
+                        ) : (
+                          <ArrowRight size={16} color="#999" />
+                        )}
+                      </>
+                    );
+
+                    return past ? (
+                      <div
+                        key={ev._id}
+                        aria-disabled="true"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          padding: "11px 16px",
+                          borderBottom: "1px solid #f3f4f6",
+                          opacity: 0.72,
+                          cursor: "not-allowed",
+                        }}
+                      >
+                        {rowContent}
                       </div>
-                      <ArrowRight size={16} color="#999" />
-                    </Link>
-                  ))}
+                    ) : (
+                      <Link
+                        key={ev._id}
+                        to={`/events/${ev._id}`}
+                        onClick={() => setShowDropdown(false)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          padding: "11px 16px",
+                          borderBottom: "1px solid #f3f4f6",
+                          textDecoration: "none",
+                          color: "#111",
+                        }}
+                      >
+                        {rowContent}
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
           </div>
@@ -554,12 +658,10 @@ function Home() {
                   }
                 );
 
-                return (
-                  <Link
-                    to={`/events/${event._id}`}
-                    className="event-card"
-                    key={event._id}
-                  >
+                const past = isEventPast(event);
+
+                const cardContent = (
+                  <>
                     <div className="event-image">
                       {event.image ? (
                         <img src={event.image} alt={event.title} />
@@ -578,6 +680,9 @@ function Home() {
                       >
                         {event.category || "Event"}
                       </span>
+                      {past && (
+                        <span className="event-ended-badge">Past</span>
+                      )}
                     </div>
 
                     <div className="event-content">
@@ -594,16 +699,38 @@ function Home() {
                       </div>
 
                       <div className="event-bottom">
-                        <strong>
+                        <strong style={{ color: past ? "#6b7280" : undefined }}>
                           {startingPrice === 0
                             ? "Free"
                             : `From ₦${startingPrice.toLocaleString()}`}
                         </strong>
-                        <span className="event-arrow">
-                          <ArrowRight size={18} />
-                        </span>
+                        {past ? (
+                          <span className="event-ended-label">Event Ended</span>
+                        ) : (
+                          <span className="event-arrow">
+                            <ArrowRight size={18} />
+                          </span>
+                        )}
                       </div>
                     </div>
+                  </>
+                );
+
+                return past ? (
+                  <div
+                    className="event-card event-card-past"
+                    key={event._id}
+                    aria-disabled="true"
+                  >
+                    {cardContent}
+                  </div>
+                ) : (
+                  <Link
+                    to={`/events/${event._id}`}
+                    className="event-card"
+                    key={event._id}
+                  >
+                    {cardContent}
                   </Link>
                 );
               })
