@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Ticket, QrCode, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 
 const NORMAL_DURATION_MS = 4500; // Change to 15000 for 15 seconds
-const NEW_YEAR_DURATION_MS = 10000; // 10 seconds
+const NEW_YEAR_DURATION_MS = 5000; // 10 seconds
 
 // Lagos time (WAT = UTC+1)
 const NEW_YEAR_2027_MS = new Date('2027-01-01T00:00:00+01:00').getTime();
