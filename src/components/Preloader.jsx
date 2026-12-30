@@ -1,20 +1,239 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Ticket, QrCode, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
 
-const DURATION_MS = 0; // 15 seconds
+const NORMAL_DURATION_MS = 4500; // Change to 15000 for 15 seconds
+const NEW_YEAR_DURATION_MS = 10000; // 10 seconds
+
+// Lagos time (WAT = UTC+1)
+const NEW_YEAR_2027_MS = new Date('2027-01-01T00:00:00+01:00').getTime();
+const END_OF_JAN_1_2027_MS = new Date('2027-01-02T00:00:00+01:00').getTime();
+
+const getTimeLeft = () => {
+  const diff = NEW_YEAR_2027_MS - Date.now();
+  if (diff <= 0) {
+    return { total: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+  }
+  return {
+    total: diff,
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+    seconds: Math.floor((diff / 1000) % 60),
+  };
+};
+
+const pad = (n) => String(n).padStart(2, '0');
+
+const NEW_YEAR_WISHES = [
+  'Happy New Year 2027 from Tikora!',
+  'Wishing you unforgettable events, joy & big wins in 2027!',
+  'Thank you for celebrating with Tikora — cheers to 2027!',
+];
+
+// Fireworks Canvas animation (red, cyan, white & gold bursts)
+const FireworksCanvas = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const palettes = [
+      ['#ff2e63', '#ffffff', '#ff5a36'],
+      ['#08f7fe', '#ffffff', '#ff2e63'],
+      ['#ffd166', '#ff5a36', '#ffffff'],
+      ['#00f5d4', '#ff4d6d', '#ffffff'],
+    ];
+
+    let particles = [];
+    let animationId;
+
+    const spawnBurst = (x, y) => {
+      const palette = palettes[Math.floor(Math.random() * palettes.length)];
+      const count = 80;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const speed = 1.6 + Math.random() * 5.4;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.011 + Math.random() * 0.012,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          size: 1.8 + Math.random() * 2.2,
+          trail: [],
+        });
+      }
+    };
+
+    // Launch initial bursts right away
+    spawnBurst(canvas.width * 0.5, canvas.height * 0.34);
+    const t1 = setTimeout(() => spawnBurst(canvas.width * 0.25, canvas.height * 0.3), 220);
+    const t2 = setTimeout(() => spawnBurst(canvas.width * 0.75, canvas.height * 0.32), 450);
+
+    const burstInterval = setInterval(() => {
+      spawnBurst(
+        canvas.width * (0.14 + Math.random() * 0.72),
+        canvas.height * (0.15 + Math.random() * 0.45)
+      );
+    }, 620);
+
+    const animate = () => {
+      ctx.fillStyle = 'rgba(5, 5, 10, 0.2)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      particles = particles.filter((p) => p.alpha > 0.02);
+
+      for (const p of particles) {
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 5) p.trail.shift();
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.04;
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        p.alpha -= p.decay;
+
+        if (p.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(p.trail[0].x, p.trail[0].y);
+          for (const pt of p.trail) ctx.lineTo(pt.x, pt.y);
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = Math.max(0, p.alpha * 0.5);
+          ctx.lineWidth = p.size * 0.8;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+      animationId = requestAnimationFrame(animate);
+    };
+
+    animate();
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearInterval(burstInterval);
+      cancelAnimationFrame(animationId);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: 3,
+      }}
+    />
+  );
+};
 
 const Preloader = ({ onComplete }) => {
+  const [phase, setPhase] = useState(() => {
+    const now = Date.now();
+    if (now < NEW_YEAR_2027_MS) return 'countdown';
+    if (now < END_OF_JAN_1_2027_MS) return 'newyear';
+    return 'normal';
+  });
+
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState(1);
   const [exiting, setExiting] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(getTimeLeft);
+  const [wishIndex, setWishIndex] = useState(0);
 
+  const triggerExit = () => {
+    setExiting((prev) => {
+      if (prev) return prev;
+      setTimeout(() => {
+        if (onComplete) onComplete();
+      }, 850);
+      return true;
+    });
+  };
+
+  // PHASE 1: Live countdown to Jan 1, 2027 12:00 AM (WAT)
   useEffect(() => {
+    if (phase !== 'countdown') return;
+
+    const interval = setInterval(() => {
+      const updated = getTimeLeft();
+      setTimeLeft(updated);
+      if (updated.total <= 0) {
+        clearInterval(interval);
+        setProgress(0);
+        setPhase('newyear');
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  // PHASE 2: Happy New Year 2027 fireworks & wishes for 10 seconds
+  useEffect(() => {
+    if (phase !== 'newyear') return;
+
+    const wishInterval = setInterval(() => {
+      setWishIndex((prev) => (prev + 1) % NEW_YEAR_WISHES.length);
+    }, 3300);
+
     const start = performance.now();
     let frameId;
 
     const tick = (now) => {
       const elapsed = now - start;
-      const pct = Math.min((elapsed / DURATION_MS) * 100, 100);
+      const pct = Math.min((elapsed / NEW_YEAR_DURATION_MS) * 100, 100);
+      setProgress(pct);
+
+      if (pct < 100) {
+        frameId = requestAnimationFrame(tick);
+      } else {
+        triggerExit();
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+
+    return () => {
+      clearInterval(wishInterval);
+      cancelAnimationFrame(frameId);
+    };
+  }, [phase]);
+
+  // PHASE 3: Normal VIP Pass Preloader (after Jan 1, 2027)
+  useEffect(() => {
+    if (phase !== 'normal') return;
+
+    const start = performance.now();
+    let frameId;
+
+    const tick = (now) => {
+      const elapsed = now - start;
+      const pct = Math.min((elapsed / NORMAL_DURATION_MS) * 100, 100);
       setProgress(pct);
 
       if (pct < 24) setStage(1);
@@ -31,15 +250,7 @@ const Preloader = ({ onComplete }) => {
 
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, []);
-
-  const triggerExit = () => {
-    if (exiting) return;
-    setExiting(true);
-    setTimeout(() => {
-      if (onComplete) onComplete();
-    }, 850);
-  };
+  }, [phase]);
 
   const stageLabels = {
     1: 'TUNING STAGE SPOTLIGHTS & VENUE ACOUSTICS...',
@@ -50,6 +261,10 @@ const Preloader = ({ onComplete }) => {
 
   const isScanned = stage >= 3;
   const isTorn = progress >= 65;
+  const secondsLeft = Math.max(
+    0,
+    Math.ceil(((100 - progress) / 100) * (NEW_YEAR_DURATION_MS / 1000))
+  );
 
   return (
     <>
@@ -150,7 +365,7 @@ const Preloader = ({ onComplete }) => {
           flex-direction: column;
           align-items: center;
           width: 100%;
-          max-width: 440px;
+          max-width: 560px;
           padding: 0 20px;
           text-align: center;
         }
@@ -169,7 +384,6 @@ const Preloader = ({ onComplete }) => {
           font-weight: 700;
           letter-spacing: 2px;
           margin-bottom: 14px;
-          animation: tkFadeDown 0.8s ease forwards;
         }
 
         .tk-logo-title {
@@ -181,6 +395,64 @@ const Preloader = ({ onComplete }) => {
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           text-shadow: 0 10px 30px rgba(255, 90, 54, 0.25);
+        }
+
+        /* New Year 2027 Countdown & Wishes */
+        .tk-ny-title {
+          font-size: clamp(34px, 7vw, 56px);
+          font-weight: 900;
+          margin: 0 0 12px;
+          line-height: 1.08;
+          background: linear-gradient(90deg, #ff5a36, #ffd166, #08f7fe, #ff2e63);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          animation: tkGlowPulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes tkGlowPulse {
+          0%, 100% { filter: drop-shadow(0 0 12px rgba(255, 90, 54, 0.45)); }
+          50% { filter: drop-shadow(0 0 24px rgba(8, 247, 254, 0.55)); }
+        }
+
+        @keyframes tkPopIn {
+          0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+          100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .tk-ny-grid {
+          display: flex;
+          justify-content: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin: 12px 0 28px;
+        }
+
+        .tk-ny-box {
+          min-width: 74px;
+          padding: 14px 12px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 90, 54, 0.42);
+          backdrop-filter: blur(8px);
+          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        .tk-ny-num {
+          display: block;
+          font-size: 32px;
+          font-weight: 800;
+          line-height: 1;
+          color: #ffffff;
+        }
+
+        .tk-ny-label {
+          display: block;
+          margin-top: 6px;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 1.5px;
+          text-transform: uppercase;
+          color: #ff8a70;
         }
 
         /* 3D Holographic Ticket Card */
@@ -370,6 +642,7 @@ const Preloader = ({ onComplete }) => {
 
         .tk-progress-track {
           width: 100%;
+          max-width: 360px;
           height: 5px;
           background: rgba(255, 255, 255, 0.1);
           border-radius: 999px;
@@ -386,6 +659,7 @@ const Preloader = ({ onComplete }) => {
 
         .tk-progress-meta {
           width: 100%;
+          max-width: 360px;
           display: flex;
           justify-content: space-between;
           font-size: 11px;
@@ -427,84 +701,180 @@ const Preloader = ({ onComplete }) => {
         <div className="tk-spotlight left" />
         <div className="tk-spotlight right" />
 
+        {/* PHASE 2: FIREWORKS CANVAS */}
+        {phase === 'newyear' && <FireworksCanvas />}
+
         <div className="tk-stage-content">
-          <div className="tk-brand-pill">
-            <Sparkles size={13} /> LIVE EXPERIENCES • INSTANT ACCESS
-          </div>
-
-          <h1 className="tk-logo-title">TIKORA</h1>
-
-          {/* 3D Holographic VIP Pass */}
-          <div className={`tk-ticket-wrapper ${progress >= 15 ? 'visible' : ''}`}>
-            <div className="tk-ticket-body">
-              <div className="tk-ticket-top">
-                <span className="tk-vip-badge">ALL-ACCESS VIP</span>
-                <Ticket size={20} color="#ff5a36" />
+          {/* PHASE 1: COUNTDOWN TO 2027 */}
+          {phase === 'countdown' && (
+            <div style={{ animation: 'tkPopIn 0.5s ease' }}>
+              <div className="tk-brand-pill">
+                <Sparkles size={13} /> TIKORA • COUNTDOWN TO 2027
               </div>
 
-              <div className="tk-ticket-meta">
-                <h4>UNFORGETTABLE NIGHTS</h4>
-                <p>CONCERTS • TECH • CAMPUS • NIGHTLIFE</p>
-              </div>
+              <h1 className="tk-ny-title">2027 is Almost Here</h1>
 
-              <div className="tk-qr-box">
-                {isScanned && !isTorn && <div className="tk-laser-line" />}
-                <div style={{ textAlign: 'left' }}>
-                  <span style={{ display: 'block', fontSize: '10px', color: '#9ca3af', letterSpacing: '1px' }}>
-                    GATE STATUS
-                  </span>
-                  <strong
-                    style={{
-                      fontSize: '13px',
-                      color: isTorn ? '#00f59b' : isScanned ? '#ff9a36' : '#ffffff',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    {isTorn ? (
-                      <>
-                        <CheckCircle2 size={14} /> VERIFIED & READY
-                      </>
-                    ) : isScanned ? (
-                      'SCANNING QR PASS...'
-                    ) : (
-                      'ISSUING SMART TICKET'
-                    )}
-                  </strong>
+              <p style={{ color: '#cbd5e1', fontSize: '15px', margin: '0 0 18px' }}>
+                Counting down to midnight (WAT) with Tikora. Get ready for fireworks!
+              </p>
+
+              <div className="tk-ny-grid">
+                <div className="tk-ny-box">
+                  <span className="tk-ny-num">{pad(timeLeft.days)}</span>
+                  <span className="tk-ny-label">Days</span>
                 </div>
-                <QrCode size={42} color={isTorn ? '#00f59b' : '#ffffff'} />
+                <div className="tk-ny-box">
+                  <span className="tk-ny-num">{pad(timeLeft.hours)}</span>
+                  <span className="tk-ny-label">Hours</span>
+                </div>
+                <div className="tk-ny-box">
+                  <span className="tk-ny-num">{pad(timeLeft.minutes)}</span>
+                  <span className="tk-ny-label">Mins</span>
+                </div>
+                <div className="tk-ny-box">
+                  <span className="tk-ny-num">{pad(timeLeft.seconds)}</span>
+                  <span className="tk-ny-label">Secs</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={triggerExit}
+                style={{
+                  background: '#ff5a36',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '12px 26px',
+                  borderRadius: '999px',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 25px rgba(255, 90, 54, 0.45)',
+                }}
+              >
+                Enter Tikora <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+
+          {/* PHASE 2: HAPPY NEW YEAR 2027 WISHES (10 SECONDS) */}
+          {phase === 'newyear' && (
+            <div style={{ animation: 'tkPopIn 0.6s ease', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div className="tk-brand-pill">
+                <Sparkles size={13} /> WELCOME 2027 • CELEBRATION
+              </div>
+
+              <h1 className="tk-ny-title">Happy New Year 2027!</h1>
+
+              <p
+                key={wishIndex}
+                style={{
+                  fontSize: '18px',
+                  fontWeight: 600,
+                  color: '#f8fafc',
+                  margin: '0 0 26px',
+                  animation: 'tkPopIn 0.45s ease',
+                }}
+              >
+                {NEW_YEAR_WISHES[wishIndex]}
+              </p>
+
+              <div className="tk-progress-track">
+                <div className="tk-progress-fill" style={{ width: `${progress}%` }} />
+              </div>
+
+              <div className="tk-progress-meta">
+                <span>TIKORA 2027</span>
+                <span>{secondsLeft}s</span>
               </div>
             </div>
+          )}
 
-            {/* Perforated Tear-Off Stub */}
-            <div className={`tk-ticket-stub ${isTorn ? 'torn' : ''}`}>
-              <span>NO. TKR-2026-VIP</span>
-              <span>{isTorn ? 'ADMIT ONE ✓' : 'TEAR HERE'}</span>
-            </div>
-          </div>
+          {/* PHASE 3: NORMAL 3D VIP PASS PRELOADER (AFTER JAN 1, 2027) */}
+          {phase === 'normal' && (
+            <>
+              <div className="tk-brand-pill">
+                <Sparkles size={13} /> LIVE EXPERIENCES • INSTANT ACCESS
+              </div>
 
-          {/* Live Concert Equalizer Bars */}
-          <div className="tk-equalizer" aria-hidden="true">
-            {[0.1, 0.35, 0.2, 0.5, 0.15, 0.4, 0.25, 0.45, 0.3].map((delay, i) => (
-              <span
-                key={i}
-                className="tk-eq-bar"
-                style={{ animationDelay: `${delay}s` }}
-              />
-            ))}
-          </div>
+              <h1 className="tk-logo-title">TIKORA</h1>
 
-          <div className="tk-status-text">{stageLabels[stage]}</div>
+              {/* 3D Holographic VIP Pass */}
+              <div className={`tk-ticket-wrapper ${progress >= 15 ? 'visible' : ''}`}>
+                <div className="tk-ticket-body">
+                  <div className="tk-ticket-top">
+                    <span className="tk-vip-badge">ALL-ACCESS VIP</span>
+                    <Ticket size={20} color="#ff5a36" />
+                  </div>
 
-          <div className="tk-progress-track">
-            <div className="tk-progress-fill" style={{ width: `${progress}%` }} />
-          </div>
+                  <div className="tk-ticket-meta">
+                    <h4>UNFORGETTABLE NIGHTS</h4>
+                    <p>CONCERTS • TECH • CAMPUS • NIGHTLIFE</p>
+                  </div>
 
-          <div className="tk-progress-meta">
-            <span>STAGE {stage}/4</span>
-            <span>{Math.round(progress)}%</span>
-          </div>
+                  <div className="tk-qr-box">
+                    {isScanned && !isTorn && <div className="tk-laser-line" />}
+                    <div style={{ textAlign: 'left' }}>
+                      <span style={{ display: 'block', fontSize: '10px', color: '#9ca3af', letterSpacing: '1px' }}>
+                        GATE STATUS
+                      </span>
+                      <strong
+                        style={{
+                          fontSize: '13px',
+                          color: isTorn ? '#00f59b' : isScanned ? '#ff9a36' : '#ffffff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        {isTorn ? (
+                          <>
+                            <CheckCircle2 size={14} /> VERIFIED & READY
+                          </>
+                        ) : isScanned ? (
+                          'SCANNING QR PASS...'
+                        ) : (
+                          'ISSUING SMART TICKET'
+                        )}
+                      </strong>
+                    </div>
+                    <QrCode size={42} color={isTorn ? '#00f59b' : '#ffffff'} />
+                  </div>
+                </div>
+
+                {/* Perforated Tear-Off Stub */}
+                <div className={`tk-ticket-stub ${isTorn ? 'torn' : ''}`}>
+                  <span>NO. TKR-2027-VIP</span>
+                  <span>{isTorn ? 'ADMIT ONE ✓' : 'TEAR HERE'}</span>
+                </div>
+              </div>
+
+              {/* Live Concert Equalizer Bars */}
+              <div className="tk-equalizer" aria-hidden="true">
+                {[0.1, 0.35, 0.2, 0.5, 0.15, 0.4, 0.25, 0.45, 0.3].map((delay, i) => (
+                  <span
+                    key={i}
+                    className="tk-eq-bar"
+                    style={{ animationDelay: `${delay}s` }}
+                  />
+                ))}
+              </div>
+
+              <div className="tk-status-text">{stageLabels[stage]}</div>
+
+              <div className="tk-progress-track">
+                <div className="tk-progress-fill" style={{ width: `${progress}%` }} />
+              </div>
+
+              <div className="tk-progress-meta">
+                <span>STAGE {stage}/4</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+            </>
+          )}
         </div>
 
         <button type="button" className="tk-skip-btn" onClick={triggerExit}>
