@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 
 import { getAllEvents } from "../../services/eventService";
-import SeasonPreloader, { isFestiveSeason } from "../../components/SeasonPreloader";
+import Preloader from "../../components/Preloader";
+import { isFestiveSeason } from "../../components/SeasonPreloader";
 
 const isEventPast = (event) => {
   const referenceDate = event?.endDate || event?.date;
@@ -98,9 +99,9 @@ function Home() {
   const searchWrapperRef = useRef(null);
   const festive = isFestiveSeason();
 
-  // Show the countdown / fireworks preloader to every visitor once per session
+  // Show the homepage Preloader (Countdown / 2027 Fireworks / VIP Pass) once per session
   const [showPreloader, setShowPreloader] = useState(
-    () => festive && !sessionStorage.getItem("tikora_home_preloader_seen")
+    () => !sessionStorage.getItem("tikora_home_preloader_seen")
   );
 
   const [showSeasonToast, setShowSeasonToast] = useState(
@@ -233,10 +234,8 @@ function Home() {
 
   return (
     <main>
-      {/* NEW YEAR COUNTDOWN / FIREWORKS PRELOADER FOR ALL VISITORS */}
-      {showPreloader && (
-        <SeasonPreloader role="user" onComplete={handlePreloaderComplete} />
-      )}
+      {/* HOMEPAGE PRELOADER (Separate from Dashboard SeasonPreloader) */}
+      {showPreloader && <Preloader onComplete={handlePreloaderComplete} />}
 
       <style>{`
         .event-card.event-card-past {
