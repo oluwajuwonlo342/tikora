@@ -715,7 +715,7 @@ const Preloader = ({ onComplete }) => {
               <h1 className="tk-ny-title">2027 is Almost Here</h1>
 
               <p style={{ color: '#cbd5e1', fontSize: '15px', margin: '0 0 18px' }}>
-                Counting down to midnight (WAT) with Tikora. Get ready for fireworks!
+                Counting down to 2027 (WAT) with Tikora. Get ready for fireworks!
               </p>
 
               <div className="tk-ny-grid">
@@ -755,7 +755,7 @@ const Preloader = ({ onComplete }) => {
                   boxShadow: '0 8px 25px rgba(255, 90, 54, 0.45)',
                 }}
               >
-                Enter Tikora <ArrowRight size={16} />
+                Enter Tickora <ArrowRight size={16} />
               </button>
             </div>
           )}
@@ -787,7 +787,7 @@ const Preloader = ({ onComplete }) => {
               </div>
 
               <div className="tk-progress-meta">
-                <span>TIKORA 2027</span>
+                <span>TICKORA 2027</span>
                 <span>{secondsLeft}s</span>
               </div>
             </div>
@@ -800,7 +800,7 @@ const Preloader = ({ onComplete }) => {
                 <Sparkles size={13} /> LIVE EXPERIENCES • INSTANT ACCESS
               </div>
 
-              <h1 className="tk-logo-title">TIKORA</h1>
+              <h1 className="tk-logo-title">TICKORA</h1>
 
               {/* 3D Holographic VIP Pass */}
               <div className={`tk-ticket-wrapper ${progress >= 15 ? 'visible' : ''}`}>
