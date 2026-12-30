@@ -158,9 +158,9 @@ const FireworksCanvas = () => {
 };
 
 const NEW_YEAR_WISHES = [
-  "Happy New Year 2027 from Tikora!",
+  "Happy New Year 2027 from Tickora!",
   "Wishing you unforgettable events, joy & big wins in 2027!",
-  "Thank you for celebrating with Tikora — cheers to 2027!",
+  "Thank you for celebrating with Tickora — cheers to 2027!",
 ];
 
 const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
@@ -711,7 +711,7 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
           <>
             <div className="tk-season-content" style={{ animation: "tkPopIn 0.5s ease" }}>
               <div className="tk-season-badge">
-                <Sparkles size={13} /> TIKORA • COUNTDOWN TO 2027
+                <Sparkles size={13} /> TICKORA • COUNTDOWN TO 2027
               </div>
 
               <h1 className="tk-ny-title">
@@ -719,7 +719,7 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
               </h1>
 
               <p className="tk-season-sub">
-                Counting down to midnight (WAT) with Tikora. Get ready for fireworks!
+                Counting down to 2027 with Tickora. A very big thank you to everyone that support us this year
               </p>
 
               <div className="tk-ny-grid">
@@ -759,7 +759,7 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
                   boxShadow: "0 8px 25px rgba(255, 90, 54, 0.45)",
                 }}
               >
-                Enter Tikora <ArrowRight size={16} />
+                Enter Tickora <ArrowRight size={16} />
               </button>
             </div>
           </>
@@ -798,7 +798,7 @@ const SeasonPreloader = ({ role = "user", userName = "", onComplete }) => {
                 />
               </div>
               <div className="tk-season-timer">
-                Entering Tikora in {secondsLeft}s...
+                Entering Tickora in {secondsLeft}s...
               </div>
             </div>
           </>
