@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 import { getAllEvents } from "../../services/eventService";
-import { isFestiveSeason } from "../../components/SeasonPreloader";
+import SeasonPreloader, { isFestiveSeason } from "../../components/SeasonPreloader";
 
 const isEventPast = (event) => {
   const referenceDate = event?.endDate || event?.date;
@@ -98,6 +98,11 @@ function Home() {
   const searchWrapperRef = useRef(null);
   const festive = isFestiveSeason();
 
+  // Show the countdown / fireworks preloader to every visitor once per session
+  const [showPreloader, setShowPreloader] = useState(
+    () => festive && !sessionStorage.getItem("tikora_home_preloader_seen")
+  );
+
   const [showSeasonToast, setShowSeasonToast] = useState(
     () => festive && !sessionStorage.getItem("tikora_home_toast_closed")
   );
@@ -106,6 +111,11 @@ function Home() {
   const [allEvents, setAllEvents] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const handlePreloaderComplete = () => {
+    sessionStorage.setItem("tikora_home_preloader_seen", "true");
+    setShowPreloader(false);
+  };
 
   // Subtle ambient snow particles for the hero section during festive season
   const ambientFlakes = useMemo(
@@ -223,6 +233,11 @@ function Home() {
 
   return (
     <main>
+      {/* NEW YEAR COUNTDOWN / FIREWORKS PRELOADER FOR ALL VISITORS */}
+      {showPreloader && (
+        <SeasonPreloader role="user" onComplete={handlePreloaderComplete} />
+      )}
+
       <style>{`
         .event-card.event-card-past {
           opacity: 0.78;
@@ -779,7 +794,7 @@ function Home() {
       </section>
 
       {/* BOTTOM-RIGHT SEASON'S GREETINGS TOAST CARD (Auto-vanishes after festive period) */}
-      {festive && showSeasonToast && (
+      {festive && !showPreloader && showSeasonToast && (
         <aside className="tk-season-toast" role="status" aria-live="polite">
           <div className="tk-season-toast-icon" aria-hidden="true">
             <Snowflake size={22} />
