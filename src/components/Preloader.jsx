@@ -715,7 +715,7 @@ const Preloader = ({ onComplete }) => {
               <h1 className="tk-ny-title">2027 is Almost Here</h1>
 
               <p style={{ color: '#cbd5e1', fontSize: '15px', margin: '0 0 18px' }}>
-                Counting down to 2027 (WAT) with TICKORA. A very big thank you to everyone that supported us this year 
+                Counting down to 2027 with TICKORA. A very big thank you to everyone that supported us this year 
               </p>
 
               <div className="tk-ny-grid">
