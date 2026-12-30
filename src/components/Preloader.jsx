@@ -25,9 +25,9 @@ const getTimeLeft = () => {
 const pad = (n) => String(n).padStart(2, '0');
 
 const NEW_YEAR_WISHES = [
-  'Happy New Year 2027 from Tikora!',
+  'Happy New Year 2027 from Tickora!',
   'Wishing you unforgettable events, joy & big wins in 2027!',
-  'Thank you for celebrating with Tikora — cheers to 2027!',
+  'Thank you for celebrating with Tickora — cheers to 2027!',
 ];
 
 // Fireworks Canvas animation (red, cyan, white & gold bursts)
