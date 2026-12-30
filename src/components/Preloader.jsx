@@ -709,13 +709,13 @@ const Preloader = ({ onComplete }) => {
           {phase === 'countdown' && (
             <div style={{ animation: 'tkPopIn 0.5s ease' }}>
               <div className="tk-brand-pill">
-                <Sparkles size={13} /> TIKORA • COUNTDOWN TO 2027
+                <Sparkles size={13} /> TICKORA • COUNTDOWN TO 2027
               </div>
 
               <h1 className="tk-ny-title">2027 is Almost Here</h1>
 
               <p style={{ color: '#cbd5e1', fontSize: '15px', margin: '0 0 18px' }}>
-                Counting down to 2027 (WAT) with Tikora. Get ready for fireworks!
+                Counting down to 2027 (WAT) with TICKORA. A very big thank you to everyone that supported us this year 
               </p>
 
               <div className="tk-ny-grid">
