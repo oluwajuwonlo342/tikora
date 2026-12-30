@@ -80,7 +80,7 @@ const TicketScanner = () => {
   };
 
   const verifyCode = async (code) => {
-    if (!code) return;
+    if (!code || loading) return;
     setLoading(true);
     setScanResult(null);
     try {
@@ -102,16 +102,33 @@ const TicketScanner = () => {
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
-    verifyCode(ticketCode);
+    verifyCode(ticketCode.trim());
   };
 
   const handleScan = (detectedCodes) => {
-    if (detectedCodes && detectedCodes.length > 0 && !loading) {
+    // Pause scanning while a request is in flight or the result popup is open
+    if (detectedCodes && detectedCodes.length > 0 && !loading && !scanResult) {
       verifyCode(detectedCodes[0].rawValue);
     }
   };
 
   const isOrganizer = user?.role === 'organizer' || user?.role === 'admin';
+
+  const statusColor =
+    scanResult?.statusType === 'VALID'
+      ? '#00b060'
+      : scanResult?.statusType === 'ALREADY_USED' || scanResult?.statusType === 'CANCELLED'
+      ? '#f5a623'
+      : '#cc0000';
+
+  const statusTitle =
+    scanResult?.statusType === 'VALID'
+      ? 'TICKET VALID'
+      : scanResult?.statusType === 'ALREADY_USED'
+      ? 'ALREADY USED'
+      : scanResult?.statusType === 'CANCELLED'
+      ? 'TICKET CANCELLED'
+      : 'INVALID TICKET';
 
   return (
     <div className="container" style={{ padding: '30px 20px', maxWidth: '800px', margin: '0 auto' }}>
@@ -138,18 +155,44 @@ const TicketScanner = () => {
           border-radius: 10px;
           font-size: 15px;
         }
-        .scan-result-card {
-          margin-top: 25px;
-          padding: 25px;
-          border-radius: 16px;
+        .scan-popup-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.55);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          z-index: 10000;
+          padding: 20px;
+          backdrop-filter: blur(2px);
+        }
+        .scan-popup-card {
+          width: 100%;
+          max-width: 380px;
+          padding: 32px 24px 24px;
+          border-radius: 22px;
           text-align: center;
           background: #fff;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-          border: 1px solid #eee;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+          position: relative;
+          border: 2px solid #eee;
+          animation: scanPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
-        .scan-result-card.valid { border-color: #00b060; background: #f0fdf4; }
-        .scan-result-card.invalid { border-color: #cc0000; background: #fef2f2; }
-        .scan-result-card.already_used, .scan-result-card.cancelled { border-color: #f5a623; background: #fffbeb; }
+        .scan-popup-card.valid { border-color: #00b060; background: #f0fdf4; }
+        .scan-popup-card.invalid { border-color: #cc0000; background: #fef2f2; }
+        .scan-popup-card.already_used,
+        .scan-popup-card.cancelled { border-color: #f5a623; background: #fffbeb; }
+
+        @keyframes scanPopIn {
+          from {
+            opacity: 0;
+            transform: scale(0.92) translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+          }
+        }
         
         @media (max-width: 480px) {
           .scanner-input-group {
@@ -248,9 +291,28 @@ const TicketScanner = () => {
             overflow: 'hidden',
             border: '2px solid #eee',
             background: '#000',
+            position: 'relative',
           }}
         >
           <Scanner onScan={handleScan} allowMultiple={true} scanDelay={2000} />
+          {loading && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(0, 0, 0, 0.55)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#fff',
+                gap: '10px',
+              }}
+            >
+              <Loader className="animate-spin" size={34} />
+              <span style={{ fontSize: '14px', fontWeight: 600 }}>Verifying ticket...</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -267,7 +329,7 @@ const TicketScanner = () => {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={loading || !ticketCode}
+            disabled={loading || !ticketCode.trim()}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
           >
             {loading ? (
@@ -281,24 +343,82 @@ const TicketScanner = () => {
         </form>
       )}
 
-      {/* RESULT DISPLAY */}
+      {/* SCAN RESULT POPUP MODAL */}
       {scanResult && (
-        <div className={`scan-result-card ${scanResult.statusType?.toLowerCase()}`}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
-            {scanResult.statusType === 'VALID' && <CheckCircle size={45} color="#00b060" />}
-            {scanResult.statusType === 'INVALID' && <XCircle size={45} color="#cc0000" />}
-            {(scanResult.statusType === 'ALREADY_USED' || scanResult.statusType === 'CANCELLED') && (
-              <AlertTriangle size={45} color="#f5a623" />
-            )}
+        <div
+          className="scan-popup-overlay"
+          onClick={() => setScanResult(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className={`scan-popup-card ${scanResult.statusType?.toLowerCase() || 'invalid'}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setScanResult(null)}
+              aria-label="Close scan result"
+              style={{
+                position: 'absolute',
+                top: '14px',
+                right: '14px',
+                border: 'none',
+                background: 'rgba(0,0,0,0.06)',
+                borderRadius: '50%',
+                width: '32px',
+                height: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={18} color="#444" />
+            </button>
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+              {scanResult.statusType === 'VALID' && <CheckCircle size={56} color="#00b060" />}
+              {(scanResult.statusType === 'ALREADY_USED' || scanResult.statusType === 'CANCELLED') && (
+                <AlertTriangle size={56} color="#f5a623" />
+              )}
+              {scanResult.statusType !== 'VALID' &&
+                scanResult.statusType !== 'ALREADY_USED' &&
+                scanResult.statusType !== 'CANCELLED' && <XCircle size={56} color="#cc0000" />}
+            </div>
+
+            <h2
+              style={{
+                fontSize: '22px',
+                fontFamily: 'Space Grotesk, sans-serif',
+                marginBottom: '8px',
+                color: statusColor,
+              }}
+            >
+              {statusTitle}
+            </h2>
+
+            <p style={{ color: '#444', fontSize: '15px', marginBottom: '22px', lineHeight: 1.5 }}>
+              {scanResult.message}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setScanResult(null)}
+              className="btn btn-primary"
+              style={{
+                width: '100%',
+                padding: '12px',
+                background: statusColor,
+                border: 'none',
+                color: '#fff',
+                fontWeight: 700,
+                borderRadius: '12px',
+              }}
+            >
+              {mode === 'camera' ? 'Scan Next Ticket' : 'OK, Close'}
+            </button>
           </div>
-          <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>
-            {scanResult.statusType === 'VALID'
-              ? 'TICKET VALID'
-              : scanResult.statusType === 'ALREADY_USED'
-              ? 'ALREADY USED'
-              : 'INVALID TICKET'}
-          </h2>
-          <p style={{ color: '#555', fontSize: '15px' }}>{scanResult.message}</p>
         </div>
       )}
 
